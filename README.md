@@ -8,29 +8,20 @@
 
 solid wrapper around codemirror and @valtown/codemirror-ts
 
-> **Note** After using this template, you have to search and replace all `solid-codemirror-ts` and similar strings
-> with appropriate texts.
->
-> `solid-codemirror-ts` should be a **kebab-case** string representing the name of you monorepo.
->
-> `solid wrapper around codemirror and @valtown/codemirror-ts` should be a **Normal case** string with the description of the repository.
->
-> `bigmistqke` should be a **kebab-case** string from your profile URL.
-
 ## Quick start
 
 Install it:
 
 ```bash
-npm i solid-codemirror-ts
+npm i @bigmistqke/solid-codemirror-ts
 # or
-yarn add solid-codemirror-ts
+yarn add @bigmistqke/solid-codemirror-ts
 # or
-pnpm add solid-codemirror-ts
+pnpm add @bigmistqke/solid-codemirror-ts
 ```
 
 Use it:
 
 ```tsx
-import solid-codemirror-ts from 'solid-codemirror-ts'
+import solid-codemirror-ts from '@bigmistqke/olid-codemirror-ts'
 ```

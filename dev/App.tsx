@@ -1,6 +1,6 @@
 import type { Component } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { CodeMirror } from 'src'
+import { CodeMirror, LSPProvider } from 'src'
 
 const App: Component = () => {
   const [files, setFiles] = createStore<Record<string, string>>({
@@ -12,18 +12,12 @@ sum('a', 'b')`,
   })
   return (
     <div>
-      <h1>index.ts</h1>
-      <CodeMirror
-        files={files}
-        path="index.ts"
-        onInput={({ path, source }) => setFiles(path, source)}
-      />
-      <h1>math.ts</h1>
-      <CodeMirror
-        files={files}
-        path="math.ts"
-        onInput={({ path, source }) => setFiles(path, source)}
-      />
+      <LSPProvider files={files}>
+        <h1>index.ts</h1>
+        <CodeMirror path="index.ts" onInput={({ path, source }) => setFiles(path, source)} />
+        <h1>math.ts</h1>
+        <CodeMirror path="math.ts" onInput={({ path, source }) => setFiles(path, source)} />
+      </LSPProvider>
     </div>
   )
 }

@@ -32,6 +32,9 @@ importers:
       '@solid-primitives/map':
         specifier: ^0.7.2
         version: 0.7.2(solid-js@1.8.17)
+      '@typescript/ata':
+        specifier: ^0.9.8
+        version: 0.9.8(typescript@5.4.5)
       '@typescript/vfs':
         specifier: ^1.6.2
         version: 1.6.2(typescript@5.4.5)
@@ -969,6 +972,11 @@ packages:
   '@typescript-eslint/visitor-keys@7.9.0':
     resolution: {integrity: sha512-iESPx2TNLDNGQLyjKhUvIKprlP49XNEK+MvIf9nIO7ZZaZdbnfWKHnXAgufpxqfA0YryH8XToi4+CjBgVnFTSQ==}
     engines: {node: ^18.18.0 || >=20.0.0}
+
+  '@typescript/ata@0.9.8':
+    resolution: {integrity: sha512-+M815CeDRJS5H5ciWfhFCKp25nNfF+LFWawWAaBhNlquFb2wS5IIMDI+2bKWN3GuU6mpj+FzySsOD29M4nG8Xg==}
+    peerDependencies:
+      typescript: '>=4.4.4'
 
   '@typescript/vfs@1.6.2':
     resolution: {integrity: sha512-hoBwJwcbKHmvd2QVebiytN1aELvpk9B74B4L1mFm/XT1Q/VOYAWl2vQ9AWRFtQq8zmz6enTpfTV8WRc4ATjW/g==}
@@ -3068,6 +3076,10 @@ snapshots:
     dependencies:
       '@typescript-eslint/types': 7.9.0
       eslint-visitor-keys: 3.4.3
+
+  '@typescript/ata@0.9.8(typescript@5.4.5)':
+    dependencies:
+      typescript: 5.4.5
 
   '@typescript/vfs@1.6.2(typescript@5.4.5)':
     dependencies:

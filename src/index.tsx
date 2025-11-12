@@ -1,4 +1,4 @@
-import { when } from '@bigmistqke/solid-whenever'
+import { whenComputed } from '@bigmistqke/solid-whenever'
 import { acceptCompletion, autocompletion, completionStatus } from '@codemirror/autocomplete'
 import { indentLess, indentMore } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
@@ -18,41 +18,94 @@ import { basicSetup, EditorView } from 'codemirror'
 import * as Comlink from 'comlink'
 import {
   createComputed,
+  createContext,
   createResource,
-  createRoot,
-  createSelector,
   mapArray,
+  mergeProps,
   on,
   onCleanup,
   onMount,
+  ParentProps,
+  Resource,
+  splitProps,
   untrack,
+  useContext,
 } from 'solid-js'
+import ts from 'typescript'
 import './index.css'
 import { createDebug } from './utils'
-import { API } from './worker'
+import { TSLSP } from './worker'
 
 const debug = createDebug('solid-codemirror-ts', true)
 
-const LSP = createRoot(() => {
-  const worker = Comlink.wrap<Comlink.Remote<API>>(
-    new Worker(new URL('./worker.ts', import.meta.url), {
-      type: 'module',
-    }),
-  )
-  const [api] = createResource(() => worker.initialize().then(() => worker))
-  return { api, worker }
-})
+interface LSPContext extends Omit<CodeMirrorProviderProps, 'children'> {
+  comlink: Comlink.Remote<TSLSP>
+  api: Resource<Comlink.Remote<TSLSP>>
+}
 
-export function CodeMirror(props: {
-  files: Record<string, string>
-  path: string
+const lspContext = createContext<LSPContext>()
+
+function useLSPContext() {
+  const context = useContext(lspContext)
+  if (!context) {
+    throw new Error(`Expected context to be defined`)
+  }
+  return context
+}
+
+export interface CodeMirrorProviderProps extends ParentProps {
   types?: Record<string, string>
   packages?: Array<string>
+  tsconfig?: ts.CompilerOptions
+  files: Record<string, string>
+}
+
+export function LSPProvider(props: CodeMirrorProviderProps) {
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+    type: 'module',
+  })
+  const comlink = Comlink.wrap<TSLSP>(worker)
+  const [api] = createResource(() => comlink.initialize().then(() => comlink))
+  const context = mergeProps({ api, comlink }, splitProps(props, ['children'])[1])
+
+  whenComputed(api, api => {
+    createComputed(
+      mapArray(
+        () => Object.keys(props.files),
+        path => {
+          createComputed(() => {
+            debug('api.updateFile', {
+              path: `file:///${path}`,
+              code: props.files[path]!,
+            })
+            api.updateFile({
+              path: `file:///${path}`,
+              code: props.files[path]!,
+            })
+          })
+          onCleanup(() => api.deleteFile(`file:///${path}`))
+        },
+      ),
+    )
+
+    whenComputed(
+      () => props.types,
+      types => {
+        api.setTypes(types)
+      },
+    )
+  })
+
+  return <lspContext.Provider value={context}>{props.children}</lspContext.Provider>
+}
+
+export function CodeMirror(props: {
+  path: string
   onInput?(event: { path: string; source: string; update: ViewUpdate }): void
   onEditor?(editor: EditorView): void
 }) {
+  const lsp = useLSPContext()
   let container!: HTMLDivElement
-  const isSelected = createSelector(() => props.path)
 
   onMount(() => {
     const editor = new EditorView({
@@ -64,7 +117,7 @@ export function CodeMirror(props: {
         }),
         oneDark,
         tsFacet.of({
-          worker: LSP.worker,
+          worker: lsp.comlink,
           path: `file:///${props.path}`,
         }),
         autocompletion({ override: [tsAutocomplete()] }),
@@ -111,48 +164,18 @@ export function CodeMirror(props: {
     )
 
     createComputed(
-      when(LSP.api, api => {
-        createComputed(
-          mapArray(
-            () => Object.keys(props.files),
-            path => {
-              createComputed(() => {
-                debug('api.updateFile', {
-                  path: `file:///${path}`,
-                  code: props.files[path]!,
-                })
-                api.updateFile({
-                  path: `file:///${path}`,
-                  code: props.files[path]!,
-                })
-              })
-              createComputed(
-                when(
-                  () => isSelected(path),
-                  () => {
-                    debug('editor.dispatch', {
-                      path,
-                      changes: {
-                        from: 0,
-                        to: editor.state.doc.length,
-                        insert: untrack(() => props.files[path]),
-                      },
-                    })
-                    editor.dispatch({
-                      changes: {
-                        from: 0,
-                        to: editor.state.doc.length,
-                        insert: untrack(() => props.files[path]),
-                      },
-                    })
-                  },
-                ),
-              )
-              onCleanup(() => api.deleteFile(`file:///${path}`))
+      on(
+        () => props.path,
+        () => {
+          editor.dispatch({
+            changes: {
+              from: 0,
+              to: editor.state.doc.length,
+              insert: untrack(() => lsp.files[props.path]),
             },
-          ),
-        )
-      }),
+          })
+        },
+      ),
     )
   })
 

@@ -10,16 +10,24 @@ import { createDebug } from './utils'
 
 const debug = createDebug('solid-codemirror-ts/worker', true)
 
-const types: Record<string, string> = {}
-
-export interface API extends ReturnType<typeof createWorkerValTown> {
+export interface TSLSP extends ReturnType<typeof createWorkerValTown> {
   deleteFile(path: string): void
+  setTypes(types: Record<string, string>): void
 }
 
 Comlink.expose(
-  ((): API => {
+  ((): TSLSP => {
     let env: VirtualTypeScriptEnvironment | undefined
-    const fsMap = new Map<string, string>(Object.entries(types))
+    const fsMap = new Map<string, string>()
+    const system = createSystem(fsMap)
+    const compilerOpts: TS.CompilerOptions = {
+      // paths: {
+      //   prelude: ['/node_modules/prelude/lib.js'],
+      //   'prelude/solid-js': ['/node_modules/prelude/solid-js/types/index.js'],
+      //   'prelude/solid-js/store': ['/node_modules/prelude/solid-js/store/types/index.js'],
+      //   'prelude/pixi.js': ['/node_modules/prelude/pixi.js/lib/index.js'],
+      // },
+    }
 
     const result = createWorkerValTown(
       (async () => {
@@ -29,15 +37,6 @@ Comlink.expose(
           'https://esm.sh/typescript@5.7.2'
         )
 
-        const system = createSystem(fsMap)
-        const compilerOpts: TS.CompilerOptions = {
-          // paths: {
-          //   prelude: ['/node_modules/prelude/lib.js'],
-          //   'prelude/solid-js': ['/node_modules/prelude/solid-js/types/index.js'],
-          //   'prelude/solid-js/store': ['/node_modules/prelude/solid-js/store/types/index.js'],
-          //   'prelude/pixi.js': ['/node_modules/prelude/pixi.js/lib/index.js'],
-          // },
-        }
         env = createVirtualTypeScriptEnvironment(system, [], ts, compilerOpts)
 
         return { env }
@@ -72,6 +71,18 @@ Comlink.expose(
       deleteFile(path) {
         debug('deleteFile')
         return env?.deleteFile(path)
+      },
+      setTypes(types: Record<string, string>, clear?: boolean) {
+        if (clear) {
+          fsMap.clear()
+        }
+        for (const path in types) {
+          fsMap.set(path, types[path]!)
+        }
+      },
+      setPackages(pacakges: Array<string>, clear?: boolean) {
+        if (clear) {
+        }
       },
     }
   })(),
