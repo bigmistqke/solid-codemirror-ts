@@ -21,7 +21,9 @@ export function useATA(config: {
       delegate: {
         receivedFile: (code: string, path: string) => {
           debug('receivedFile', { source: code, path })
-          config.setFiles(path.replace('/', ''), code)
+          // Normalize the path - ATA might return paths with leading slash
+          const normalizedPath = path.replace(/^./, '')
+          config.setFiles(normalizedPath, code)
         },
         started: () => {
           debug('ATA start')

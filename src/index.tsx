@@ -55,7 +55,6 @@ function useLSPContext() {
 }
 
 export interface CodeMirrorProviderProps extends ParentProps {
-  compilerOptions?: TS.CompilerOptions
   packages?: Array<string>
   tsconfig?: TS.CompilerOptions
   files: Record<string, string>
@@ -70,6 +69,12 @@ export function LSPProvider(props: CodeMirrorProviderProps) {
   const context = mergeProps({ api, comlink }, splitProps(props, ['children'])[1])
 
   whenComputed(api, api => {
+    // Set compiler options first, before creating files
+    whenComputed(
+      () => props.tsconfig,
+      options => api.setCompilerOptions(options),
+    )
+
     createComputed(
       mapArray(
         () => Object.keys(props.files),
@@ -87,11 +92,6 @@ export function LSPProvider(props: CodeMirrorProviderProps) {
           onCleanup(() => api.deleteFile(`file:///${path}`))
         },
       ),
-    )
-
-    whenComputed(
-      () => props.compilerOptions,
-      options => api.setCompilerOptions(options),
     )
   })
 

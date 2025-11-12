@@ -1,8 +1,12 @@
-import { createSystem, createVirtualTypeScriptEnvironment } from '@typescript/vfs'
+import {
+  createDefaultMapFromCDN,
+  createSystem,
+  createVirtualTypeScriptEnvironment,
+} from '@typescript/vfs'
 import { createWorker } from '@valtown/codemirror-ts/worker'
 import * as Comlink from 'comlink'
 import { createMemo, createRoot, createSignal, on } from 'solid-js'
-import type TS from 'typescript'
+import TS from 'typescript'
 import { LSPAPI } from './types'
 import { createDebug } from './utils'
 
@@ -10,24 +14,37 @@ const debug = createDebug('solid-codemirror-ts/worker', true)
 
 Comlink.expose(
   createRoot((): LSPAPI => {
-    const fs = new Map<string, string>()
-    const system = createSystem(fs)
-
     const [compilerOptions, setCompilerOptions] = createSignal<TS.CompilerOptions>({})
 
+    function createEnvFactory() {
+      const promise = new Promise<{ system: TS.System; ts: typeof TS; fs: Map<string, string> }>(
+        async resolve => {
+          const ts = await Promise.resolve(TS)
+          const fs = await createDefaultMapFromCDN(
+            {
+              target: ts.ScriptTarget.ES2015,
+            },
+            ts.version,
+            false,
+            ts,
+          )
+          const system = createSystem(fs)
+          resolve({ system, ts, fs })
+        },
+      )
+
+      return async function (compilerOptions: TS.CompilerOptions) {
+        const { system, ts, fs } = await promise
+        return {
+          env: createVirtualTypeScriptEnvironment(system, [], ts, compilerOptions),
+        }
+      }
+    }
+
+    const createEnv = createEnvFactory()
+
     const api = createMemo(
-      on(compilerOptions, compilerOptions =>
-        createWorker(
-          (
-            import(
-              // @ts-ignore
-              'https://esm.sh/typescript'
-            ) as Promise<typeof TS>
-          ).then(ts => ({
-            env: createVirtualTypeScriptEnvironment(system, [], ts, compilerOptions),
-          })),
-        ),
-      ),
+      on(compilerOptions, compilerOptions => createWorker(createEnv(compilerOptions))),
     )
 
     return {
@@ -37,7 +54,7 @@ Comlink.expose(
       },
       updateFile(params): void {
         debug('updateFile', params)
-        return api().getEnv().createFile(params.path, params.code)
+        return api().updateFile(params)
       },
       getLints(params) {
         debug('getLints', params)
@@ -59,8 +76,12 @@ Comlink.expose(
         debug('deleteFile')
         return api().getEnv().deleteFile(path)
       },
-      setCompilerOptions(options: TS.CompilerOptions) {
-        setCompilerOptions(options)
+      async setCompilerOptions(options: TS.CompilerOptions) {
+        setCompilerOptions(current => ({
+          ...current,
+          ...options,
+        }))
+        await api().initialize()
       },
     }
   }),
