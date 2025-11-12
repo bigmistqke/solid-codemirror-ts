@@ -10,7 +10,7 @@ import {
   tsFacet,
   tsGoto,
   tsHover,
-  tsLinterWorker,
+  tsLinter,
   tsSync,
   tsTwoslash,
 } from '@valtown/codemirror-ts'
@@ -31,16 +31,17 @@ import {
   untrack,
   useContext,
 } from 'solid-js'
-import ts from 'typescript'
+import type TS from 'typescript'
 import './index.css'
+import type { LSPAPI } from './types'
 import { createDebug } from './utils'
-import { TSLSP } from './worker'
+export * from './use-ata'
 
 const debug = createDebug('solid-codemirror-ts', true)
 
 interface LSPContext extends Omit<CodeMirrorProviderProps, 'children'> {
-  comlink: Comlink.Remote<TSLSP>
-  api: Resource<Comlink.Remote<TSLSP>>
+  comlink: Comlink.Remote<LSPAPI>
+  api: Resource<Comlink.Remote<LSPAPI>>
 }
 
 const lspContext = createContext<LSPContext>()
@@ -54,9 +55,9 @@ function useLSPContext() {
 }
 
 export interface CodeMirrorProviderProps extends ParentProps {
-  types?: Record<string, string>
+  compilerOptions?: TS.CompilerOptions
   packages?: Array<string>
-  tsconfig?: ts.CompilerOptions
+  tsconfig?: TS.CompilerOptions
   files: Record<string, string>
 }
 
@@ -64,7 +65,7 @@ export function LSPProvider(props: CodeMirrorProviderProps) {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
   })
-  const comlink = Comlink.wrap<TSLSP>(worker)
+  const comlink = Comlink.wrap<LSPAPI>(worker)
   const [api] = createResource(() => comlink.initialize().then(() => comlink))
   const context = mergeProps({ api, comlink }, splitProps(props, ['children'])[1])
 
@@ -89,10 +90,8 @@ export function LSPProvider(props: CodeMirrorProviderProps) {
     )
 
     whenComputed(
-      () => props.types,
-      types => {
-        api.setTypes(types)
-      },
+      () => props.compilerOptions,
+      options => api.setCompilerOptions(options),
     )
   })
 
@@ -122,7 +121,7 @@ export function CodeMirror(props: {
         }),
         autocompletion({ override: [tsAutocomplete()] }),
         tsSync(),
-        tsLinterWorker(),
+        tsLinter(),
         tsHover(),
         tsGoto({}),
         tsTwoslash(),
