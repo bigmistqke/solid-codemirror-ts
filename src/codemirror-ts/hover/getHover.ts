@@ -1,5 +1,8 @@
 import type { VirtualTypeScriptEnvironment } from "@typescript/vfs";
 import type ts from "typescript";
+import { createDebug } from "../../utils.js";
+
+const debug = createDebug('codemirror-ts/getHover', true);
 
 /**
  * This information is passed to the API consumer to allow
@@ -24,7 +27,7 @@ export function getHover({
   path: string;
   pos: number;
 }): HoverInfo | null {
-  console.log(`getHover: Getting hover info for ${path} at position ${pos}`);
+  debug(`Getting hover info for ${path} at position ${pos}`);
   const sourcePos = pos;
 
   try {
@@ -33,15 +36,23 @@ export function getHover({
       sourcePos,
     );
     
-    console.log("getHover: QuickInfo from TypeScript:", quickInfo);
+    debug("QuickInfo from TypeScript:", quickInfo);
     
     if (!quickInfo) {
-      console.log("getHover: No quickInfo returned from TypeScript");
+      debug("No quickInfo returned from TypeScript");
       return null;
     }
 
     if (quickInfo.displayParts) {
-      console.log("getHover: DisplayParts:", quickInfo.displayParts.map(p => `"${p.text}" (${p.kind})`));
+      debug("DisplayParts:", quickInfo.displayParts.map(p => `"${p.text}" (${p.kind})`));
+    }
+    
+    if (quickInfo.documentation) {
+      debug("Documentation:", quickInfo.documentation.map(p => `"${p.text}" (${p.kind})`));
+    }
+    
+    if (quickInfo.tags) {
+      debug("Tags:", quickInfo.tags);
     }
 
     const start = quickInfo.textSpan.start;
@@ -59,11 +70,10 @@ export function getHover({
       quickInfo,
     };
     
-    console.log("getHover: Returning hover info:", result);
+    debug("Returning hover info:", result);
     return result;
   } catch (e) {
-    // biome-ignore lint/suspicious/noConsole: we want to tell users about this
-    console.error("getHover: Error getting hover info:", e);
+    debug("Error getting hover info:", e);
     return null;
   }
 }

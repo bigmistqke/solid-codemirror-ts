@@ -2,7 +2,13 @@
   "permissions": {
     "allow": [
       "Bash(npm run lint:*)",
-      "Bash(npm run typecheck:*)"
+      "Bash(npm run typecheck:*)",
+      "Bash(pnpm add:*)",
+      "WebFetch(domain:codemirror.net)",
+      "WebFetch(domain:github.com)",
+      "Bash(grep:*)",
+      "Bash(pnpm lint:types:*)",
+      "Bash(pnpm run lint:types:*)"
     ],
     "deny": []
   }
