@@ -1,6 +1,6 @@
 import { when, whenEffect } from '@bigmistqke/solid-whenever'
 import { setupTypeAcquisition } from '@typescript/ata'
-import { createEffect, createResource, mapArray } from 'solid-js'
+import { batch, createEffect, createResource, mapArray } from 'solid-js'
 import { SetStoreFunction } from 'solid-js/store'
 import type TS from 'typescript'
 import { createDebug } from './utils'
@@ -21,9 +21,6 @@ export function useATA(config: {
       delegate: {
         receivedFile: (code: string, path: string) => {
           debug('receivedFile', { source: code, path })
-          // Normalize the path - ATA might return paths with leading slash
-          const normalizedPath = path.replace(/^./, '')
-          config.setFiles(normalizedPath, code)
         },
         started: () => {
           debug('ATA start')
@@ -33,6 +30,12 @@ export function useATA(config: {
         },
         finished: vfs => {
           debug('ATA done', vfs)
+          batch(() => {
+            for (const [path, code] of vfs) {
+              const normalizedPath = path.replace(/^./, '')
+              config.setFiles(normalizedPath, code)
+            }
+          })
         },
       },
     })

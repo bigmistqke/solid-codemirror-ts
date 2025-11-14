@@ -19,16 +19,15 @@ import * as Comlink from 'comlink'
 import {
   createComputed,
   createContext,
+  createEffect,
   createResource,
   mapArray,
   mergeProps,
   on,
   onCleanup,
-  onMount,
   ParentProps,
   Resource,
   splitProps,
-  untrack,
   useContext,
 } from 'solid-js'
 import type TS from 'typescript'
@@ -69,7 +68,6 @@ export function LSPProvider(props: CodeMirrorProviderProps) {
   const context = mergeProps({ api, comlink }, splitProps(props, ['children'])[1])
 
   whenComputed(api, api => {
-    // Set compiler options first, before creating files
     whenComputed(
       () => props.tsconfig,
       options => api.setCompilerOptions(options),
@@ -98,85 +96,83 @@ export function LSPProvider(props: CodeMirrorProviderProps) {
   return <lspContext.Provider value={context}>{props.children}</lspContext.Provider>
 }
 
-export function CodeMirror(props: {
+export interface CodeMirrorProps {
   path: string
   onInput?(event: { path: string; source: string; update: ViewUpdate }): void
   onEditor?(editor: EditorView): void
-}) {
+  config?: {
+    tsSync?: Parameters<typeof tsSync>[0]
+    tsHover?: Parameters<typeof tsHover>[0]
+    tsGoto?: Parameters<typeof tsGoto>[0]
+  }
+}
+
+export function CodeMirror(props: CodeMirrorProps) {
   const lsp = useLSPContext()
   let container!: HTMLDivElement
 
-  onMount(() => {
-    const editor = new EditorView({
-      extensions: [
-        basicSetup,
-        javascript({
-          typescript: true,
-          jsx: true,
-        }),
-        oneDark,
-        tsFacet.of({
-          worker: lsp.comlink,
-          path: `file:///${props.path}`,
-        }),
-        autocompletion({ override: [tsAutocomplete()] }),
-        tsSync(),
-        tsLinter(),
-        tsHover(),
-        tsGoto({}),
-        tsTwoslash(),
-        keymap.of([
-          {
-            key: 'Tab',
-            preventDefault: true,
-            shift: indentLess,
-            run: e => {
-              if (!completionStatus(e.state)) return indentMore(e)
-              return acceptCompletion(e)
+  createEffect(
+    on(
+      () => ({ path: props.path, config: { ...props.config } }),
+      ({ path, config }) => {
+        const editor = new EditorView({
+          parent: container,
+          doc: lsp.files[props.path],
+          extensions: [
+            basicSetup,
+            javascript({
+              typescript: true,
+              jsx: true,
+            }),
+            oneDark,
+            autocompletion({ override: [tsAutocomplete()] }),
+            tsFacet.of({
+              worker: lsp.comlink,
+              path: `file:///${path}`,
+            }),
+            tsGoto(config.tsGoto),
+            tsHover(config.tsHover),
+            tsLinter(),
+            tsSync(config.tsSync),
+            tsTwoslash(),
+            keymap.of([
+              {
+                key: 'Tab',
+                preventDefault: true,
+                shift: indentLess,
+                run: e => {
+                  if (!completionStatus(e.state)) return indentMore(e)
+                  return acceptCompletion(e)
+                },
+              },
+            ]),
+            indentUnit.of('  '),
+            EditorView.updateListener.of(update => {
+              if (update.docChanged) {
+                const source = editor.state.doc.toString()
+                debug('onInput', { path: props.path, source, update })
+                props.onInput?.({ path: props.path, source, update })
+              }
+            }),
+          ],
+        })
+
+        props.onEditor?.(editor)
+
+        createComputed(
+          on(
+            () => props.path,
+            path => {
+              const facetConfig = editor.state.facet(tsFacet)
+              if (!facetConfig) return
+              debug('update facetConfig.path', `file:///${path}`)
+              facetConfig.path = `file:///${path}`
             },
-          },
-        ]),
-        indentUnit.of('  '),
-        EditorView.updateListener.of(update => {
-          if (update.docChanged) {
-            const source = editor.state.doc.toString()
-            debug('onInput', { path: props.path, source, update })
-            props.onInput?.({ path: props.path, source, update })
-          }
-        }),
-      ],
-      parent: container,
-    })
-
-    props.onEditor?.(editor)
-
-    createComputed(
-      on(
-        () => props.path,
-        path => {
-          const facetConfig = editor.state.facet(tsFacet)
-          if (!facetConfig) return
-          debug('update facetConfig.path', `file:///${path}`)
-          facetConfig.path = `file:///${path}`
-        },
-      ),
-    )
-
-    createComputed(
-      on(
-        () => props.path,
-        () => {
-          editor.dispatch({
-            changes: {
-              from: 0,
-              to: editor.state.doc.length,
-              insert: untrack(() => lsp.files[props.path]),
-            },
-          })
-        },
-      ),
-    )
-  })
+          ),
+        )
+      },
+    ),
+  )
 
   return (
     <div style="all: initial; width: 100%; height: 100%; overflow: auto;">

@@ -39,8 +39,8 @@ importers:
         specifier: ^1.6.2
         version: 1.6.2(typescript@5.4.5)
       '@valtown/codemirror-ts':
-        specifier: 3.0.0-10
-        version: 3.0.0-10(@codemirror/autocomplete@6.19.1)(@codemirror/lint@6.9.2)(@codemirror/state@6.5.2)(@codemirror/view@6.38.6)
+        specifier: 3.0.0-15
+        version: 3.0.0-15(@codemirror/autocomplete@6.19.1)(@codemirror/lint@6.9.2)(@codemirror/state@6.5.2)(@codemirror/view@6.38.6)
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -989,8 +989,8 @@ packages:
   '@ungap/structured-clone@1.2.0':
     resolution: {integrity: sha512-zuVdFrMJiuCDQUMCzQaD6KL28MjnqqN8XnAqiEq9PNm/hCPTSGfrXCOfwj1ow4LFb/tNymJPwsNbVePc1xFqrQ==}
 
-  '@valtown/codemirror-ts@3.0.0-10':
-    resolution: {integrity: sha512-Qr6sewDrDtPNgzkAAfLX96XIzJ3nuVcnmssVZmD9wHd9KzaR3NO0byTe5M13ciOM38ZtLF6EvNzaQuK9tYSsuA==}
+  '@valtown/codemirror-ts@3.0.0-15':
+    resolution: {integrity: sha512-kEd4FZOHFk0tCT5DlgCjY+qaZ5sjWlF4sPN0wcwpBasc5hHADMumjKbAodxKyJsgCtskfAf7DVtDasvDJuEGWQ==}
     peerDependencies:
       '@codemirror/autocomplete': ^6
       '@codemirror/lint': ^6
@@ -3097,7 +3097,7 @@ snapshots:
 
   '@ungap/structured-clone@1.2.0': {}
 
-  '@valtown/codemirror-ts@3.0.0-10(@codemirror/autocomplete@6.19.1)(@codemirror/lint@6.9.2)(@codemirror/state@6.5.2)(@codemirror/view@6.38.6)':
+  '@valtown/codemirror-ts@3.0.0-15(@codemirror/autocomplete@6.19.1)(@codemirror/lint@6.9.2)(@codemirror/state@6.5.2)(@codemirror/view@6.38.6)':
     dependencies:
       '@codemirror/autocomplete': 6.19.1
       '@codemirror/language': 6.11.3
