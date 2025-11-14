@@ -7,15 +7,6 @@ import type { Extension } from '@codemirror/state'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { keymap, ViewUpdate } from '@codemirror/view'
 import { trackDeep } from '@solid-primitives/deep'
-import {
-  tsAutocomplete,
-  tsFacet,
-  tsGoto,
-  tsHover,
-  tsLinter,
-  tsSync,
-  tsTwoslash,
-} from '@valtown/codemirror-ts'
 import { basicSetup, EditorView } from 'codemirror'
 import * as Comlink from 'comlink'
 import {
@@ -33,6 +24,15 @@ import {
   useContext,
 } from 'solid-js'
 import type TS from 'typescript'
+import {
+  tsAutocomplete,
+  tsFacet,
+  tsGoto,
+  tsHover,
+  tsLinter,
+  tsSync,
+  tsTwoslash,
+} from './codemirror-ts'
 import './index.css'
 import type { LSPAPI } from './types'
 import { createDebug } from './utils'

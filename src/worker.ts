@@ -3,10 +3,10 @@ import {
   createSystem,
   createVirtualTypeScriptEnvironment,
 } from '@typescript/vfs'
-import { createWorker } from '@valtown/codemirror-ts/worker'
 import * as Comlink from 'comlink'
 import { createMemo, createRoot, createSignal, on } from 'solid-js'
 import TS from 'typescript'
+import { createWorker } from './codemirror-ts/worker'
 import { LSPAPI } from './types'
 import { createDebug } from './utils'
 
