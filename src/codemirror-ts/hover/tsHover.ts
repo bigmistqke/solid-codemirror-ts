@@ -14,8 +14,10 @@ const debug = createDebug('codemirror-ts/tsHover', true);
  */
 export function tsHover({
   renderTooltip = defaultRenderer,
+  theme,
 }: {
   renderTooltip?: TooltipRenderer;
+  theme?: any;
 } = {}) {
   debug("Setting up hover with renderer:", renderTooltip.name || "anonymous");
   
@@ -58,7 +60,7 @@ export function tsHover({
       end: hoverData.end,
       create: () => {
         debug("Creating tooltip DOM with renderer:", renderTooltip.name || "anonymous");
-        const result = renderTooltip(hoverData, view);
+        const result = renderTooltip(hoverData, view, theme);
         debug("Renderer returned:", result);
         return result;
       },

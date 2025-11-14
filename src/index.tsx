@@ -178,7 +178,7 @@ export function CodeMirror(props: CodeMirrorProps) {
                   path: `file:///${props.path}`,
                 }),
                 tsGoto(props.config?.tsGoto),
-                tsHover(props.config?.tsHover),
+                tsHover({ ...props.config?.tsHover, theme: oneDark }),
                 tsLinter(),
                 tsSync(props.config?.tsSync),
                 tsTwoslash(),

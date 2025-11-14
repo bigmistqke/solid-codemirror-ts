@@ -11,5 +11,8 @@
       "Bash(pnpm run lint:types:*)"
     ],
     "deny": []
-  }
+  },
+  "rules": [
+    "DO NOT HARDCODE THEMES - Always inherit theme from the EditorView that extensions are bound to, never hardcode oneDark or any specific theme"
+  ]
 }
