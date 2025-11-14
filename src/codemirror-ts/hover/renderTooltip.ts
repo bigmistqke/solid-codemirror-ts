@@ -7,7 +7,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { EditorState } from "@codemirror/state";
 import { parser } from "@lezer/markdown";
 import { render } from "solid-js/web";
-import { createSignal } from "solid-js";
+import { TooltipComponent } from "./TooltipComponent.js";
 
 const debug = createDebug('codemirror-ts/renderTooltip', true);
 
@@ -23,133 +23,30 @@ export type TooltipRenderer = (
  * span elements with the typescript `kind` as
  * classes.
  */
-export const defaultRenderer: TooltipRenderer = (info: HoverInfo, editorView: EditorView, theme?: any) => {
-  debug("Called with info:", info);
+/**
+ * New Solid-based tooltip renderer
+ */
+export const solidRenderer: TooltipRenderer = (info: HoverInfo, editorView: EditorView, theme?: any) => {
+  debug("Solid renderer called with info:", info);
   
   const div = document.createElement("div");
   
-  // Copy theme classes from the editor to ensure consistent theming
-  const editorElement = editorView.dom;
-  const themeClasses = editorElement.className.split(' ')
-    .filter(cls => 
-      cls.includes('cm-theme-') || 
-      cls.includes('cm-editor') ||
-      cls.includes('theme-') || 
-      cls === 'cm-focused'
-    );
+  // Use Solid to render the component into the div
+  const dispose = render(() => TooltipComponent({ info, editorView, theme }), div);
   
-  div.className = `ts-tooltip cm-tooltip-content ${themeClasses.join(' ')}`;
-  
-  // Apply CSS classes so the tooltip inherits from the theme properly
-  div.style.padding = '8px';
-  div.style.maxWidth = '400px';
-  div.style.borderRadius = '4px';
-  div.style.border = '1px solid var(--cm-tooltip-border, rgba(128, 128, 128, 0.3))';
-  
-  // Render type signature
-  if (info.quickInfo?.displayParts) {
-    debug("Rendering type signature", { parts: info.quickInfo.displayParts.length });
-    div.appendChild(renderDisplayParts(info.quickInfo.displayParts, editorView, theme));
-  }
-  
-  // Render documentation
-  if (info.quickInfo?.documentation && info.quickInfo.documentation.length > 0) {
-    debug("Rendering documentation", { parts: info.quickInfo.documentation.length });
-    const docDiv = document.createElement("div");
-    docDiv.className = "tooltip-documentation";
-    docDiv.style.marginTop = "8px";
-    docDiv.style.borderTop = "1px solid rgba(128, 128, 128, 0.3)";
-    docDiv.style.paddingTop = "8px";
-    const markdownElement = renderMarkdownParts(info.quickInfo.documentation, editorView, theme);
-    
-    // Debug: Log the final HTML content
-    debug("Final documentation HTML:", {
-      innerHTML: markdownElement.innerHTML,
-      outerHTML: markdownElement.outerHTML,
-      textContent: markdownElement.textContent,
-      childNodes: markdownElement.childNodes.length,
-      hasChildren: markdownElement.hasChildNodes()
-    });
-    
-    docDiv.appendChild(markdownElement);
-    div.appendChild(docDiv);
-  }
-  
-  // Render JSDoc tags
-  if (info.quickInfo?.tags && info.quickInfo.tags.length > 0) {
-    debug("Rendering JSDoc tags", { 
-      tags: info.quickInfo.tags.length,
-      allTags: info.quickInfo.tags.map(t => ({ name: t.name, text: t.text, hasText: !!t.text }))
-    });
-    const tagsDiv = document.createElement("div");
-    tagsDiv.className = "tooltip-tags";
-    tagsDiv.style.marginTop = "8px";
-    
-    for (const tag of info.quickInfo.tags) {
-      debug("Processing JSDoc tag:", { 
-        name: tag.name, 
-        text: tag.text, 
-        textLength: tag.text?.length,
-        fullTag: tag 
-      });
-      
-      const tagDiv = document.createElement("div");
-      tagDiv.className = "tooltip-tag";
-      tagDiv.style.marginBottom = "4px";
-      
-      const tagName = document.createElement("strong");
-      tagName.innerText = `@${tag.name}`;
-      tagName.style.color = "#569cd6";
-      tagDiv.appendChild(tagName);
-      
-      if (tag.text && tag.text.length > 0) {
-        debug("Tag has text, rendering with markdown:", tag.text);
-        tagDiv.appendChild(document.createTextNode(" "));
-        
-        // JSDoc tag text is often an array of SymbolDisplayParts, join them
-        let tagText: string;
-        if (Array.isArray(tag.text)) {
-          tagText = tag.text.map((part: any) => part.text || part).join('');
-          debug("Joined tag text from array:", tagText);
-        } else {
-          tagText = tag.text;
-        }
-        
-        const tagMarkdownElement = renderMarkdownParts([{ text: tagText, kind: 'text' }], editorView, theme);
-        
-        // Debug: Log the final HTML content for JSDoc tags
-        debug("Final JSDoc tag HTML:", {
-          tagName: tag.name,
-          tagText,
-          innerHTML: tagMarkdownElement.innerHTML,
-          outerHTML: tagMarkdownElement.outerHTML,
-          textContent: tagMarkdownElement.textContent,
-          childNodes: tagMarkdownElement.childNodes.length
-        });
-        
-        tagDiv.appendChild(tagMarkdownElement);
-      } else {
-        debug("Tag has no text content:", tag);
-        // Sometimes the tag content might be in a different format
-        if (tag && typeof tag === 'object') {
-          debug("Full tag object structure:", JSON.stringify(tag, null, 2));
-        }
-      }
-      
-      tagsDiv.appendChild(tagDiv);
-    }
-    
-    div.appendChild(tagsDiv);
-  }
-  
-  if (!info.quickInfo?.displayParts) {
-    debug("No display parts found in hover info");
-    div.textContent = "No hover information available";
-  }
-  
-  return { dom: div };
+  // Return the tooltip with cleanup
+  return {
+    dom: div,
+    destroy: dispose
+  };
 };
 
+/**
+ * Default renderer - now uses Solid
+ */
+export const defaultRenderer: TooltipRenderer = solidRenderer;
+
+// Legacy function kept for backward compatibility but not used by Solid renderer
 export const renderDisplayParts = (displayParts: ts.SymbolDisplayPart[], editorView?: EditorView, theme?: any) => {
   const div = document.createElement("div");
   div.className = "tooltip-content";

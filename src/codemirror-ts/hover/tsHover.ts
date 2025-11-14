@@ -1,5 +1,4 @@
 import { type Tooltip, hoverTooltip } from "@codemirror/view";
-import { Compartment } from "@codemirror/state";
 import { tsFacet } from "../facet/tsFacet.js";
 import { type TooltipRenderer, defaultRenderer } from "./renderTooltip.js";
 import { tooltipTheme } from "./tooltipTheme.js";
