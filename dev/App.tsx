@@ -1,6 +1,7 @@
 import type { Component } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { CodeMirror, LSPProvider, useATA } from 'src'
+import { oneDark } from '@codemirror/theme-one-dark'
 import TS from 'typescript'
 
 const App: Component = () => {
@@ -80,9 +81,9 @@ export const multiply = (x: number, y: number): number => {
         }}
       >
         <h1>index.ts</h1>
-        <CodeMirror path="index.ts" onInput={({ path, source }) => setFiles(path, source)} />
+        <CodeMirror path="index.ts" theme={oneDark} onInput={({ path, source }) => setFiles(path, source)} />
         <h1>math.ts</h1>
-        <CodeMirror path="math.ts" onInput={({ path, source }) => setFiles(path, source)} />
+        <CodeMirror path="math.ts" theme={oneDark} onInput={({ path, source }) => setFiles(path, source)} />
       </LSPProvider>
     </div>
   )

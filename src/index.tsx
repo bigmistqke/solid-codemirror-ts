@@ -4,7 +4,6 @@ import { indentLess, indentMore } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
 import { indentUnit } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
-import { oneDark } from '@codemirror/theme-one-dark'
 import { keymap, ViewUpdate } from '@codemirror/view'
 import { trackDeep } from '@solid-primitives/deep'
 import { basicSetup, EditorView } from 'codemirror'
@@ -108,6 +107,7 @@ export function LSPProvider(props: LSPProviderProps) {
 
 export interface CodeMirrorProps {
   path: string
+  theme?: Extension
   onInput?(event: { path: string; source: string; update: ViewUpdate }): void
   onEditor?(editor: EditorView): void
   config?: {
@@ -131,7 +131,7 @@ export function CodeMirror(props: CodeMirrorProps) {
           typescript: true,
           jsx: true,
         }),
-        oneDark,
+        ...(props.theme ? [props.theme] : []),
         keymap.of([
           {
             key: 'Tab',
@@ -178,7 +178,7 @@ export function CodeMirror(props: CodeMirrorProps) {
                   path: `file:///${props.path}`,
                 }),
                 tsGoto(props.config?.tsGoto),
-                tsHover({ ...props.config?.tsHover, theme: oneDark }),
+                tsHover({ ...props.config?.tsHover, theme: props.theme }),
                 tsLinter(),
                 tsSync(props.config?.tsSync),
                 tsTwoslash(),

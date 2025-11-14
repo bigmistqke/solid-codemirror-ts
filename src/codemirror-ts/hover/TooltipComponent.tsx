@@ -1,5 +1,6 @@
 import { type Component, For, createMemo } from "solid-js";
 import type { EditorView } from "@codemirror/view";
+import { javascript } from "@codemirror/lang-javascript";
 import type ts from "typescript";
 import type { HoverInfo } from "./getHover.js";
 import { createDebug } from "../../utils.js";
@@ -27,7 +28,7 @@ const TypeSignature: Component<{
     <div class="tooltip-content">
       <SyntaxHighlighter 
         code={typeSignatureCode()} 
-        language="typescript"
+        extensions={[javascript({ typescript: true })]}
         theme={props.theme}
       />
     </div>

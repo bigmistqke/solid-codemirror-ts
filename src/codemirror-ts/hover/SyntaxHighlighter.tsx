@@ -1,14 +1,13 @@
 import { type Component, createEffect, onCleanup } from "solid-js";
 import { EditorView } from "@codemirror/view";
-import { EditorState } from "@codemirror/state";
-import { javascript } from "@codemirror/lang-javascript";
+import { EditorState, type Extension } from "@codemirror/state";
 import { createDebug } from "../../utils.js";
 
 const debug = createDebug('codemirror-ts/SyntaxHighlighter', true);
 
 interface SyntaxHighlighterProps {
   code: string;
-  language?: 'typescript' | 'javascript' | 'ts' | 'js';
+  extensions?: Extension[];
   theme?: any;
 }
 
@@ -17,11 +16,11 @@ export const SyntaxHighlighter: Component<SyntaxHighlighterProps> = (props) => {
   let miniEditor: EditorView | undefined;
 
   createEffect(() => {
-    const { code, language, theme } = props;
+    const { code, extensions: userExtensions = [], theme } = props;
     
     debug("Creating SyntaxHighlighter with:", { 
       code: code.substring(0, 100) + (code.length > 100 ? '...' : ''),
-      language, 
+      extensionsCount: userExtensions.length,
       hasTheme: !!theme 
     });
 
@@ -37,9 +36,6 @@ export const SyntaxHighlighter: Component<SyntaxHighlighterProps> = (props) => {
     }
 
     try {
-      const isTypeScript = language === 'typescript' || language === 'ts';
-      const isJavaScript = language === 'javascript' || language === 'js' || isTypeScript;
-      
       const extensions = [
         EditorView.editable.of(false),
         // Custom theme that removes all backgrounds and interactive elements
@@ -84,13 +80,10 @@ export const SyntaxHighlighter: Component<SyntaxHighlighterProps> = (props) => {
             background: "transparent !important",
             border: "none"
           }
-        })
+        }),
+        // Add user-provided extensions (language support, etc.)
+        ...userExtensions
       ];
-
-      // Add language support for JS/TS
-      if (isJavaScript) {
-        extensions.push(javascript({ typescript: isTypeScript }));
-      }
 
       // Add theme if provided (for syntax highlighting colors only)
       if (theme) {
