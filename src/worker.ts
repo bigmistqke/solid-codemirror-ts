@@ -47,7 +47,7 @@ Comlink.expose(
       on(compilerOptions, compilerOptions => createWorker(createEnv(compilerOptions))),
     )
 
-    return {
+    const workerAPI: LSPAPI = {
       initialize() {
         debug('initialize')
         return api().initialize()
@@ -84,5 +84,7 @@ Comlink.expose(
         await api().initialize()
       },
     }
+
+    return workerAPI
   }),
 )

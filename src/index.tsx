@@ -3,8 +3,10 @@ import { acceptCompletion, autocompletion, completionStatus } from '@codemirror/
 import { indentLess, indentMore } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
 import { indentUnit } from '@codemirror/language'
+import type { Extension } from '@codemirror/state'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { keymap, ViewUpdate } from '@codemirror/view'
+import { trackDeep } from '@solid-primitives/deep'
 import {
   tsAutocomplete,
   tsFacet,
@@ -17,6 +19,7 @@ import {
 import { basicSetup, EditorView } from 'codemirror'
 import * as Comlink from 'comlink'
 import {
+  Accessor,
   createComputed,
   createContext,
   createEffect,
@@ -26,7 +29,6 @@ import {
   on,
   onCleanup,
   ParentProps,
-  Resource,
   splitProps,
   useContext,
 } from 'solid-js'
@@ -38,9 +40,9 @@ export * from './use-ata'
 
 const debug = createDebug('solid-codemirror-ts', true)
 
-interface LSPContext extends Omit<CodeMirrorProviderProps, 'children'> {
-  comlink: Comlink.Remote<LSPAPI>
-  api: Resource<Comlink.Remote<LSPAPI>>
+interface LSPContext extends Omit<LSPProviderProps, 'children'> {
+  api: Comlink.Remote<LSPAPI>
+  initialized: Accessor<boolean>
 }
 
 const lspContext = createContext<LSPContext>()
@@ -53,26 +55,34 @@ function useLSPContext() {
   return context
 }
 
-export interface CodeMirrorProviderProps extends ParentProps {
+export interface LSPProviderProps extends ParentProps {
   packages?: Array<string>
   tsconfig?: TS.CompilerOptions
   files: Record<string, string>
 }
 
-export function LSPProvider(props: CodeMirrorProviderProps) {
+export function LSPProvider(props: LSPProviderProps) {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
   })
-  const comlink = Comlink.wrap<LSPAPI>(worker)
-  const [api] = createResource(() => comlink.initialize().then(() => comlink))
-  const context = mergeProps({ api, comlink }, splitProps(props, ['children'])[1])
+  const api = Comlink.wrap<LSPAPI>(worker)
+  const [initialized] = createResource(() => api.initialize().then(() => true))
+  const context = mergeProps(
+    {
+      api,
+      initialized() {
+        return !!initialized()
+      },
+    },
+    splitProps(props, ['children'])[1],
+  )
 
-  whenComputed(api, api => {
-    whenComputed(
-      () => props.tsconfig,
-      options => api.setCompilerOptions(options),
-    )
+  whenComputed(
+    () => props.tsconfig,
+    options => api.setCompilerOptions(options),
+  )
 
+  whenComputed(initialized, () => {
     createComputed(
       mapArray(
         () => Object.keys(props.files),
@@ -111,51 +121,78 @@ export function CodeMirror(props: CodeMirrorProps) {
   const lsp = useLSPContext()
   let container!: HTMLDivElement
 
+  function createEditor(extensions: Array<Extension>) {
+    const editor = new EditorView({
+      parent: container,
+      doc: lsp.files[props.path],
+      extensions: [
+        basicSetup,
+        javascript({
+          typescript: true,
+          jsx: true,
+        }),
+        oneDark,
+        keymap.of([
+          {
+            key: 'Tab',
+            preventDefault: true,
+            shift: indentLess,
+            run: e => {
+              if (!completionStatus(e.state)) return indentMore(e)
+              return acceptCompletion(e)
+            },
+          },
+        ]),
+        indentUnit.of('  '),
+        EditorView.updateListener.of(update => {
+          if (update.docChanged) {
+            const source = editor.state.doc.toString()
+            debug('onInput', { path: props.path, source, update })
+            props.onInput?.({ path: props.path, source, update })
+          }
+        }),
+        ...extensions,
+      ],
+    })
+
+    return editor
+  }
+
   createEffect(
     on(
-      () => ({ path: props.path, config: { ...props.config } }),
-      ({ path, config }) => {
-        const editor = new EditorView({
-          parent: container,
-          doc: lsp.files[props.path],
-          extensions: [
-            basicSetup,
-            javascript({
-              typescript: true,
-              jsx: true,
-            }),
-            oneDark,
-            autocompletion({ override: [tsAutocomplete()] }),
-            tsFacet.of({
-              worker: lsp.comlink,
-              path: `file:///${path}`,
-            }),
-            tsGoto(config.tsGoto),
-            tsHover(config.tsHover),
-            tsLinter(),
-            tsSync(config.tsSync),
-            tsTwoslash(),
-            keymap.of([
-              {
-                key: 'Tab',
-                preventDefault: true,
-                shift: indentLess,
-                run: e => {
-                  if (!completionStatus(e.state)) return indentMore(e)
-                  return acceptCompletion(e)
-                },
-              },
-            ]),
-            indentUnit.of('  '),
-            EditorView.updateListener.of(update => {
-              if (update.docChanged) {
-                const source = editor.state.doc.toString()
-                debug('onInput', { path: props.path, source, update })
-                props.onInput?.({ path: props.path, source, update })
-              }
-            }),
-          ],
-        })
+      () => [lsp.initialized(), trackDeep(props.config ?? {})] as const,
+      ([initialized], _, previousEditor: EditorView | undefined) => {
+        // Preserve selection and focus state from previous editor
+        const selection = previousEditor?.state.selection
+        const shouldFocus = previousEditor?.hasFocus
+
+        // Cleanup previous editor
+        previousEditor?.destroy()
+
+        const editor = createEditor(
+          initialized
+            ? [
+                autocompletion({ override: [tsAutocomplete()] }),
+                tsFacet.of({
+                  worker: lsp.api,
+                  path: `file:///${props.path}`,
+                }),
+                tsGoto(props.config?.tsGoto),
+                tsHover(props.config?.tsHover),
+                tsLinter(),
+                tsSync(props.config?.tsSync),
+                tsTwoslash(),
+              ]
+            : [],
+        )
+
+        // Restore selection and focus if we had a previous editor
+        if (selection) {
+          editor.dispatch({ selection })
+          if (shouldFocus) {
+            editor.focus()
+          }
+        }
 
         props.onEditor?.(editor)
 
@@ -170,6 +207,8 @@ export function CodeMirror(props: CodeMirrorProps) {
             },
           ),
         )
+
+        return editor
       },
     ),
   )
