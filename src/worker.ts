@@ -10,7 +10,7 @@ import { createWorker } from './codemirror-ts/worker'
 import { LSPAPI } from './types'
 import { createDebug } from './utils'
 
-const debug = createDebug('solid-codemirror-ts/worker', true)
+const debug = createDebug('solid-codemirror-ts/worker', false)
 
 Comlink.expose(
   createRoot((): LSPAPI => {

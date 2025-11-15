@@ -1,11 +1,10 @@
-import { javascript } from '@codemirror/lang-javascript'
 import type { EditorView } from '@codemirror/view'
 import { type Component, For, Show, createMemo } from 'solid-js'
 import type ts from 'typescript'
 import { createDebug } from '../../utils.js'
 import { CodeBlock } from './CodeBlock.js'
 import type { HoverInfo } from './getHover.js'
-import { SyntaxHighlighter } from './SyntaxHighlighter.js'
+import { LezerHighlighter } from './LezerHighlighter.js'
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer.js'
 
 const debug = createDebug('codemirror-ts/TooltipComponent', true)
@@ -19,13 +18,15 @@ interface TooltipProps {
 const TypeSignature: Component<{
   parts: ts.SymbolDisplayPart[]
   theme?: any
+  editorView: any
 }> = props => {
   return (
     <div class="tooltip-content">
-      <SyntaxHighlighter
+      <LezerHighlighter
         code={props.parts.map(part => part.text).join('')}
-        extensions={[javascript({ typescript: true })]}
+        language="typescript"
         theme={props.theme}
+        editorView={props.editorView}
       />
     </div>
   )
@@ -50,6 +51,7 @@ const Documentation: Component<{
         <MarkdownRenderer 
           content={props.parts.map(part => part.text).join('')}
           theme={props.theme}
+          editorView={props.editorView}
         />
       </div>
     </div>
@@ -58,7 +60,7 @@ const Documentation: Component<{
 
 const JSDocTag: Component<{
   tag: any
-  editorView: EditorView
+  editorView: any
   theme?: any
 }> = props => {
   const tagText = createMemo(() => {
@@ -94,12 +96,12 @@ const JSDocTag: Component<{
           <>
             {' '}
             <span style={{ display: 'inline' }}>
-              <MarkdownRenderer content={tagText()} theme={props.theme} />
+              <MarkdownRenderer content={tagText()} theme={props.theme} editorView={props.editorView} />
             </span>
           </>
         }>
           <div style={{ 'margin-top': '4px', 'margin-left': '12px' }}>
-            <MarkdownRenderer content={tagText()} theme={props.theme} />
+            <MarkdownRenderer content={tagText()} theme={props.theme} editorView={props.editorView} />
           </div>
         </Show>
       </Show>
@@ -141,7 +143,7 @@ export const TooltipComponent: Component<TooltipProps> = props => {
     >
       {/* Render type signature */}
       <Show when={props.info.quickInfo?.displayParts}>
-        {parts => <TypeSignature parts={parts()} theme={props.theme} />}
+        {parts => <TypeSignature parts={parts()} theme={props.theme} editorView={props.editorView} />}
       </Show>
 
       {/* Render documentation */}
