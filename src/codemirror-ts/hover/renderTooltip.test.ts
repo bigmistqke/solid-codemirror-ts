@@ -1,14 +1,14 @@
-import { EditorView } from "codemirror";
-import { expect, test } from "vitest";
-import { defaultRenderer, renderDisplayParts } from "./renderTooltip";
+import { EditorView } from 'codemirror'
+import { expect, test } from 'vitest'
+import { defaultTooltipRenderer, renderDisplayParts } from './renderTooltip'
 /**
  * @vitest-environment happy-dom
  */
 
-test("defaultRenderer", () => {
-  const view = new EditorView({});
+test('defaultRenderer', () => {
+  const view = new EditorView({})
   expect(
-    defaultRenderer(
+    defaultTooltipRenderer(
       {
         start: 0,
         end: 1,
@@ -18,9 +18,9 @@ test("defaultRenderer", () => {
       },
       view,
     ),
-  ).toHaveProperty("dom");
-});
+  ).toHaveProperty('dom')
+})
 
-test("renderDisplayParts", () => {
-  expect(renderDisplayParts([])).toBeTruthy();
-});
+test('renderDisplayParts', () => {
+  expect(renderDisplayParts([])).toBeTruthy()
+})
