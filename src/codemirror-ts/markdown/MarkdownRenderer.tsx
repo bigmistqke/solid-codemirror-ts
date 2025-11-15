@@ -1,6 +1,6 @@
 import type { SyntaxNode } from '@lezer/common'
 import { parser as markdownParser, Strikethrough, Table } from '@lezer/markdown'
-import { type Component, createMemo, For, Match, Show, Switch } from 'solid-js'
+import { type Component, createMemo, For, Show } from 'solid-js'
 import { LezerHighlighter } from '../hover/LezerHighlighter.js'
 
 interface MarkdownRendererProps {
@@ -266,249 +266,215 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
     return node.content
   }
 
-  return (
-    <Switch>
-      <Match when={node.type === 'Document'}>
-        <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
+  const nodeRenderers: Record<string, () => any> = {
+    Document: () => (
+      <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </Show>
+    ),
+
+    Paragraph: () => (
+      <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
+        <span>
           <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </Show>
-      </Match>
+        </span>
+      </Show>
+    ),
 
-      <Match when={node.type === 'Paragraph'}>
-        <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
-          <span>
-            <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-          </span>
-        </Show>
-      </Match>
+    ATXHeading1: () => <h1>{node.content.replace(/^#\s+/, '')}</h1>,
+    ATXHeading2: () => <h2>{node.content.replace(/^##\s+/, '')}</h2>,
+    ATXHeading3: () => <h3>{node.content.replace(/^###\s+/, '')}</h3>,
+    ATXHeading4: () => <h4>{node.content.replace(/^####\s+/, '')}</h4>,
+    ATXHeading5: () => <h5>{node.content.replace(/^#####\s+/, '')}</h5>,
+    ATXHeading6: () => <h6>{node.content.replace(/^######\s+/, '')}</h6>,
 
-      <Match when={node.type === 'ATXHeading1'}>
-        <h1>{node.content.replace(/^#\s+/, '')}</h1>
-      </Match>
-
-      <Match when={node.type === 'ATXHeading2'}>
-        <h2>{node.content.replace(/^##\s+/, '')}</h2>
-      </Match>
-
-      <Match when={node.type === 'ATXHeading3'}>
-        <h3>{node.content.replace(/^###\s+/, '')}</h3>
-      </Match>
-
-      <Match when={node.type === 'ATXHeading4'}>
-        <h4>{node.content.replace(/^####\s+/, '')}</h4>
-      </Match>
-
-      <Match when={node.type === 'ATXHeading5'}>
-        <h5>{node.content.replace(/^#####\s+/, '')}</h5>
-      </Match>
-
-      <Match when={node.type === 'ATXHeading6'}>
-        <h6>{node.content.replace(/^######\s+/, '')}</h6>
-      </Match>
-
-      <Match when={node.type === 'CodeBlock'}>
-        <div style={{ margin: '8px 0' }}>
-          <LezerHighlighter
-            code={node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
-            language="typescript"
-            theme={theme}
-            editorView={editorView}
-          />
-        </div>
-      </Match>
-
-      <Match when={node.type === 'FencedCode'}>
-        <div
-          style={{
-            'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
-            padding: '8px',
-            'border-radius': '4px',
-            margin: '8px 0',
-          }}
-        >
-          <LezerHighlighter
-            code={node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
-            language="typescript"
-            theme={theme}
-            editorView={editorView}
-          />
-        </div>
-      </Match>
-
-      <Match when={node.type === 'InlineCode'}>
-        <code
-          style={{
-            'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
-            padding: '2px 4px',
-            'border-radius': '3px',
-            'font-family': 'monospace',
-          }}
-        >
-          {/* Extract text content without the CodeMark backticks */}
-          {node.content.replace(/^`+|`+$/g, '')}
-        </code>
-      </Match>
-
-      <Match when={node.type === 'Text'}>{node.content}</Match>
-
-      <Match when={node.type === 'Emphasis'}>
-        <em>
-          <Show when={node.children.length > 0} fallback={node.content.replace(/^\*|\*$/g, '')}>
-            <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-          </Show>
-        </em>
-      </Match>
-
-      <Match when={node.type === 'StrongEmphasis'}>
-        <strong>
-          <Show when={node.children.length > 0} fallback={node.content.replace(/^\*\*|\*\*$/g, '')}>
-            <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-          </Show>
-        </strong>
-      </Match>
-
-      <Match when={node.type === 'Link'}>
-        <a href={extractLinkUrl(node)} target="_blank" rel="noopener noreferrer">
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </a>
-      </Match>
-
-      <Match when={node.type === 'Image'}>
-        <img src={extractLinkUrl(node)} alt={extractImageAlt(node)} />
-      </Match>
-
-      <Match when={node.type === 'BulletList'}>
-        <ul>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </ul>
-      </Match>
-
-      <Match when={node.type === 'OrderedList'}>
-        <ol>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </ol>
-      </Match>
-
-      <Match when={node.type === 'ListItem'}>
-        <li>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </li>
-      </Match>
-
-      <Match when={node.type === 'Blockquote'}>
-        <blockquote
-          style={{
-            'border-left': '4px solid var(--cm-editor-selectionBackground, #ddd)',
-            'padding-left': '16px',
-            margin: '8px 0',
-          }}
-        >
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </blockquote>
-      </Match>
-
-      <Match when={node.type === 'HorizontalRule'}>
-        <hr
-          style={{
-            border: 'none',
-            'border-top': '1px solid var(--cm-editor-selectionBackground, #ddd)',
-            margin: '16px 0',
-          }}
+    CodeBlock: () => (
+      <div style={{ margin: '8px 0' }}>
+        <LezerHighlighter
+          code={node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
+          language="typescript"
+          theme={theme}
+          editorView={editorView}
         />
-      </Match>
+      </div>
+    ),
 
-      <Match when={node.type === 'LineBreak'}>
-        <br />
-      </Match>
+    FencedCode: () => (
+      <div
+        style={{
+          'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
+          padding: '8px',
+          'border-radius': '4px',
+          margin: '8px 0',
+        }}
+      >
+        <LezerHighlighter
+          code={node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
+          language="typescript"
+          theme={theme}
+          editorView={editorView}
+        />
+      </div>
+    ),
 
-      <Match when={node.type === 'HardLineBreak'}>
-        <br />
-      </Match>
+    InlineCode: () => (
+      <code
+        style={{
+          'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
+          padding: '2px 4px',
+          'border-radius': '3px',
+          'font-family': 'monospace',
+        }}
+      >
+        {node.content.replace(/^`+|`+$/g, '')}
+      </code>
+    ),
 
-      <Match when={node.type === 'Table'}>
-        <table
-          style={{
-            'border-collapse': 'collapse',
-            margin: '8px 0',
-            width: '100%',
-          }}
-        >
-          <Show when={node.children.some(child => child.type === 'TableHeader')}>
-            <thead>
-              <For each={node.children.filter(child => child.type === 'TableHeader')}>
-                {header => (
-                  <tr>
-                    <For each={header.children.filter(child => child.type === 'TableCell')}>
-                      {cell => (
-                        <th
-                          style={{
-                            border: '1px solid var(--cm-editor-selectionBackground, #ddd)',
-                            padding: '6px 12px',
-                            'font-weight': 'bold',
-                            'background-color':
-                              'var(--cm-editor-background, rgba(128, 128, 128, 0.05))',
-                            'text-align': 'left',
-                          }}
-                        >
-                          {renderNode(cell, theme, editorView)}
-                        </th>
-                      )}
-                    </For>
-                  </tr>
-                )}
-              </For>
-            </thead>
-          </Show>
-          <tbody>
-            <For each={node.children.filter(child => child.type === 'TableRow')}>
-              {row => (
+    Text: () => node.content,
+
+    Emphasis: () => (
+      <em>
+        <Show when={node.children.length > 0} fallback={node.content.replace(/^\*|\*$/g, '')}>
+          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+        </Show>
+      </em>
+    ),
+
+    StrongEmphasis: () => (
+      <strong>
+        <Show when={node.children.length > 0} fallback={node.content.replace(/^\*\*|\*\*$/g, '')}>
+          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+        </Show>
+      </strong>
+    ),
+
+    Link: () => (
+      <a href={extractLinkUrl(node)} target="_blank" rel="noopener noreferrer">
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </a>
+    ),
+
+    Image: () => <img src={extractLinkUrl(node)} alt={extractImageAlt(node)} />,
+
+    BulletList: () => (
+      <ul>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </ul>
+    ),
+
+    OrderedList: () => (
+      <ol>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </ol>
+    ),
+
+    ListItem: () => (
+      <li>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </li>
+    ),
+
+    Blockquote: () => (
+      <blockquote
+        style={{
+          'border-left': '4px solid var(--cm-editor-selectionBackground, #ddd)',
+          'padding-left': '16px',
+          margin: '8px 0',
+        }}
+      >
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </blockquote>
+    ),
+
+    HorizontalRule: () => (
+      <hr
+        style={{
+          border: 'none',
+          'border-top': '1px solid var(--cm-editor-selectionBackground, #ddd)',
+          margin: '16px 0',
+        }}
+      />
+    ),
+
+    LineBreak: () => <br />,
+    HardLineBreak: () => <br />,
+
+    Table: () => (
+      <table
+        style={{
+          'border-collapse': 'collapse',
+          margin: '8px 0',
+          width: '100%',
+        }}
+      >
+        <Show when={node.children.some(child => child.type === 'TableHeader')}>
+          <thead>
+            <For each={node.children.filter(child => child.type === 'TableHeader')}>
+              {header => (
                 <tr>
-                  <For each={row.children.filter(child => child.type === 'TableCell')}>
+                  <For each={header.children.filter(child => child.type === 'TableCell')}>
                     {cell => (
-                      <td
+                      <th
                         style={{
                           border: '1px solid var(--cm-editor-selectionBackground, #ddd)',
                           padding: '6px 12px',
+                          'font-weight': 'bold',
+                          'background-color':
+                            'var(--cm-editor-background, rgba(128, 128, 128, 0.05))',
                           'text-align': 'left',
                         }}
                       >
                         {renderNode(cell, theme, editorView)}
-                      </td>
+                      </th>
                     )}
                   </For>
                 </tr>
               )}
             </For>
-          </tbody>
-        </table>
-      </Match>
-
-      <Match when={node.type === 'TableRow'}>
-        {/* TableRows are handled within Table */}
-        {null}
-      </Match>
-
-      <Match when={node.type === 'TableCell'}>
-        {/* Render TableCell content directly */}
-        <Show when={node.children.length > 0} fallback={node.content}>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+          </thead>
         </Show>
-      </Match>
+        <tbody>
+          <For each={node.children.filter(child => child.type === 'TableRow')}>
+            {row => (
+              <tr>
+                <For each={row.children.filter(child => child.type === 'TableCell')}>
+                  {cell => (
+                    <td
+                      style={{
+                        border: '1px solid var(--cm-editor-selectionBackground, #ddd)',
+                        padding: '6px 12px',
+                        'text-align': 'left',
+                      }}
+                    >
+                      {renderNode(cell, theme, editorView)}
+                    </td>
+                  )}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    ),
 
-      <Match when={node.type === 'TableHeader'}>
-        {/* TableHeaders are handled within Table */}
-        {null}
-      </Match>
+    TableRow: () => null, // Handled within Table
+    TableHeader: () => null, // Handled within Table
 
-      <Match when={node.type === 'Strikethrough'}>
-        <del>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </del>
-      </Match>
+    TableCell: () => (
+      <Show when={node.children.length > 0} fallback={node.content}>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </Show>
+    ),
 
-      <Match when={true}>{node.content}</Match>
-    </Switch>
-  )
+    Strikethrough: () => (
+      <del>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </del>
+    ),
+  }
+
+  const renderer = nodeRenderers[node.type]
+  return renderer?.() ?? node.content
 }
 
 function extractLinkUrl(node: ParsedNode): string {
