@@ -1,12 +1,13 @@
 import type { SyntaxNode } from '@lezer/common'
 import { parser as markdownParser, Strikethrough, Table } from '@lezer/markdown'
-import { type Component, createMemo, For, Show } from 'solid-js'
+import { type Component, createContext, createMemo, For, Show, useContext } from 'solid-js'
 import { LezerHighlighter } from '../hover/LezerHighlighter.js'
 
 interface MarkdownRendererProps {
   content: string
   theme?: any
   editorView?: any
+  renderers?: Partial<typeof NodeRenderers>
 }
 
 interface ParsedNode {
@@ -15,6 +16,13 @@ interface ParsedNode {
   to: number
   children: ParsedNode[]
   content: string
+}
+
+interface NodeRendererProps {
+  node: ParsedNode
+  theme?: any
+  editorView?: any
+  // renderNode: (node: ParsedNode, theme?: any, editorView?: any) => any
 }
 
 /**
@@ -224,382 +232,358 @@ function parseMarkdownTree(node: SyntaxNode, input: string): ParsedNode {
   }
 }
 
-const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
-  // Don't render certain mark types
-  const skipTypes = [
-    'EmphasisMark',
-    'CodeMark',
-    'LinkMark',
-    'StrikethroughMark',
-    'ListMark',
-    'TaskMarker',
-    'QuoteMark',
-    'BlockQuoteMark',
-    'TableDelimiter',
-    'HeaderMark',
-    'TableDelimiterRow',
-  ]
-  if (skipTypes.includes(node.type)) {
-    return null
-  }
+const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
+  // Root document container
+  Document: props => (
+    <Show when={props.node.children.length > 0} fallback={<span>{props.node.content}</span>}>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </Show>
+  ),
 
-  // Handle leaf nodes (text content)
-  if (
-    node.children.length === 0 &&
-    !['Document', 'Paragraph', 'Emphasis', 'StrongEmphasis', 'InlineCode'].includes(node.type)
-  ) {
-    // For most leaf nodes, just return the content
-    if (node.type === 'CodeText' || node.type === 'InlineCode' || node.type === 'CodeSpan') {
-      return (
-        <code
-          style={{
-            'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
-            padding: '2px 4px',
-            'border-radius': '3px',
-            'font-family': 'monospace',
-          }}
-        >
-          {node.content.replace(/^`/, '').replace(/`$/, '')}
-        </code>
-      )
-    }
-    return node.content
-  }
+  // Regular paragraph text
+  Paragraph: props => (
+    <Show when={props.node.children.length > 0} fallback={<span>{props.node.content}</span>}>
+      <span>
+        <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+      </span>
+    </Show>
+  ),
 
-  const nodeRenderers: Record<string, () => any> = {
-    // Root document container
-    Document: () => (
-      <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </Show>
-    ),
+  // # Heading 1
+  ATXHeading1: props => <h1>{props.node.content.replace(/^#\s+/, '')}</h1>,
+  // ## Heading 2
+  ATXHeading2: props => <h2>{props.node.content.replace(/^##\s+/, '')}</h2>,
+  // ### Heading 3
+  ATXHeading3: props => <h3>{props.node.content.replace(/^###\s+/, '')}</h3>,
+  // #### Heading 4
+  ATXHeading4: props => <h4>{props.node.content.replace(/^####\s+/, '')}</h4>,
+  // ##### Heading 5
+  ATXHeading5: props => <h5>{props.node.content.replace(/^#####\s+/, '')}</h5>,
+  // ###### Heading 6
+  ATXHeading6: props => <h6>{props.node.content.replace(/^######\s+/, '')}</h6>,
 
-    // Regular paragraph text
-    Paragraph: () => (
-      <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
-        <span>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </span>
-      </Show>
-    ),
-
-    // # Heading 1
-    ATXHeading1: () => <h1>{node.content.replace(/^#\s+/, '')}</h1>,
-    // ## Heading 2
-    ATXHeading2: () => <h2>{node.content.replace(/^##\s+/, '')}</h2>,
-    // ### Heading 3
-    ATXHeading3: () => <h3>{node.content.replace(/^###\s+/, '')}</h3>,
-    // #### Heading 4
-    ATXHeading4: () => <h4>{node.content.replace(/^####\s+/, '')}</h4>,
-    // ##### Heading 5
-    ATXHeading5: () => <h5>{node.content.replace(/^#####\s+/, '')}</h5>,
-    // ###### Heading 6
-    ATXHeading6: () => <h6>{node.content.replace(/^######\s+/, '')}</h6>,
-
-    // Indented code block (4+ spaces)
-    CodeBlock: () => (
-      <div style={{ margin: '8px 0' }}>
-        <LezerHighlighter
-          code={node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
-          language="typescript"
-          theme={theme}
-          editorView={editorView}
-        />
-      </div>
-    ),
-
-    // ``` fenced code blocks ```
-    FencedCode: () => (
-      <div
-        style={{
-          'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
-          padding: '8px',
-          'border-radius': '4px',
-          margin: '8px 0',
-        }}
-      >
-        <LezerHighlighter
-          code={node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
-          language="typescript"
-          theme={theme}
-          editorView={editorView}
-        />
-      </div>
-    ),
-
-    // `inline code`
-    InlineCode: () => (
-      <code
-        style={{
-          'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
-          padding: '2px 4px',
-          'border-radius': '3px',
-          'font-family': 'monospace',
-        }}
-      >
-        {node.content.replace(/^`+|`+$/g, '')}
-      </code>
-    ),
-
-    // Plain text content
-    Text: () => node.content,
-
-    // *italic* or _italic_
-    Emphasis: () => (
-      <em>
-        <Show when={node.children.length > 0} fallback={node.content.replace(/^\*|\*$/g, '')}>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </Show>
-      </em>
-    ),
-
-    // **bold** or __bold__
-    StrongEmphasis: () => (
-      <strong>
-        <Show when={node.children.length > 0} fallback={node.content.replace(/^\*\*|\*\*$/g, '')}>
-          <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-        </Show>
-      </strong>
-    ),
-
-    // [link text](url) or [link text](url "title")
-    Link: () => (
-      <a href={extractLinkUrl(node)} target="_blank" rel="noopener noreferrer">
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </a>
-    ),
-
-    // ![alt text](image.jpg) or ![alt text](image.jpg "title")
-    Image: () => <img src={extractLinkUrl(node)} alt={extractImageAlt(node)} />,
-
-    // - bullet list or * bullet list
-    BulletList: () => (
-      <ul>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </ul>
-    ),
-
-    // 1. ordered list
-    OrderedList: () => (
-      <ol>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </ol>
-    ),
-
-    // List item content
-    ListItem: () => (
-      <li>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </li>
-    ),
-
-    // > blockquote
-    Blockquote: () => (
-      <blockquote
-        style={{
-          'border-left': '4px solid var(--cm-editor-selectionBackground, #ddd)',
-          'padding-left': '16px',
-          margin: '8px 0',
-        }}
-      >
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </blockquote>
-    ),
-
-    // --- or *** or ___
-    HorizontalRule: () => (
-      <hr
-        style={{
-          border: 'none',
-          'border-top': '1px solid var(--cm-editor-selectionBackground, #ddd)',
-          margin: '16px 0',
-        }}
+  // Indented code block (4+ spaces)
+  CodeBlock: props => (
+    <div style={{ margin: '8px 0' }}>
+      <LezerHighlighter
+        code={props.node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
+        language="typescript"
+        theme={props.theme}
+        editorView={props.editorView}
       />
-    ),
+    </div>
+  ),
 
-    // Soft line break
-    LineBreak: () => <br />,
-    // Hard line break (two spaces + newline)
-    HardLineBreak: () => <br />,
+  // ``` fenced code blocks ```
+  FencedCode: props => (
+    <div
+      style={{
+        'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
+        padding: '8px',
+        'border-radius': '4px',
+        margin: '8px 0',
+      }}
+    >
+      <LezerHighlighter
+        code={props.node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
+        language="typescript"
+        theme={props.theme}
+        editorView={props.editorView}
+      />
+    </div>
+  ),
 
-    // | col1 | col2 | table syntax
-    Table: () => (
-      <table
-        style={{
-          'border-collapse': 'collapse',
-          margin: '8px 0',
-          width: '100%',
-        }}
+  // `inline code`
+  InlineCode: props => (
+    <code
+      style={{
+        'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
+        padding: '2px 4px',
+        'border-radius': '3px',
+        'font-family': 'monospace',
+      }}
+    >
+      {props.node.content.replace(/^`+|`+$/g, '')}
+    </code>
+  ),
+
+  // Plain text content
+  Text: props => props.node.content,
+
+  // *italic* or _italic_
+  Emphasis: props => (
+    <em>
+      <Show
+        when={props.node.children.length > 0}
+        fallback={props.node.content.replace(/^\*|\*$/g, '')}
       >
-        <Show when={node.children.some(child => child.type === 'TableHeader')}>
-          <thead>
-            <For each={node.children.filter(child => child.type === 'TableHeader')}>
-              {header => (
-                <tr>
-                  <For each={header.children.filter(child => child.type === 'TableCell')}>
-                    {cell => (
-                      <th
-                        style={{
-                          border: '1px solid var(--cm-editor-selectionBackground, #ddd)',
-                          padding: '6px 12px',
-                          'font-weight': 'bold',
-                          'background-color':
-                            'var(--cm-editor-background, rgba(128, 128, 128, 0.05))',
-                          'text-align': 'left',
-                        }}
-                      >
-                        {renderNode(cell, theme, editorView)}
-                      </th>
-                    )}
-                  </For>
-                </tr>
-              )}
-            </For>
-          </thead>
-        </Show>
-        <tbody>
-          <For each={node.children.filter(child => child.type === 'TableRow')}>
-            {row => (
+        <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+      </Show>
+    </em>
+  ),
+
+  // **bold** or __bold__
+  StrongEmphasis: props => (
+    <strong>
+      <Show
+        when={props.node.children.length > 0}
+        fallback={props.node.content.replace(/^\*\*|\*\*$/g, '')}
+      >
+        <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+      </Show>
+    </strong>
+  ),
+
+  // [link text](url) or [link text](url "title")
+  Link: props => (
+    <a href={extractLinkUrl(props.node)} target="_blank" rel="noopener noreferrer">
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </a>
+  ),
+
+  // ![alt text](image.jpg) or ![alt text](image.jpg "title")
+  Image: props => <img src={extractLinkUrl(props.node)} alt={extractImageAlt(props.node)} />,
+
+  // - bullet list or * bullet list
+  BulletList: props => (
+    <ul>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </ul>
+  ),
+
+  // 1. ordered list
+  OrderedList: props => (
+    <ol>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </ol>
+  ),
+
+  // List item content
+  ListItem: props => (
+    <li>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </li>
+  ),
+
+  // > blockquote
+  Blockquote: props => (
+    <blockquote
+      style={{
+        'border-left': '4px solid var(--cm-editor-selectionBackground, #ddd)',
+        'padding-left': '16px',
+        margin: '8px 0',
+      }}
+    >
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </blockquote>
+  ),
+
+  // --- or *** or ___
+  HorizontalRule: props => (
+    <hr
+      style={{
+        border: 'none',
+        'border-top': '1px solid var(--cm-editor-selectionBackground, #ddd)',
+        margin: '16px 0',
+      }}
+    />
+  ),
+
+  // Soft line break
+  LineBreak: props => <br />,
+  // Hard line break (two spaces + newline)
+  HardLineBreak: props => <br />,
+
+  // | col1 | col2 | table syntax
+  Table: props => (
+    <table
+      style={{
+        'border-collapse': 'collapse',
+        margin: '8px 0',
+        width: '100%',
+      }}
+    >
+      <Show when={props.node.children.some(child => child.type === 'TableHeader')}>
+        <thead>
+          <For each={props.node.children.filter(child => child.type === 'TableHeader')}>
+            {header => (
               <tr>
-                <For each={row.children.filter(child => child.type === 'TableCell')}>
+                <For each={header.children.filter(child => child.type === 'TableCell')}>
                   {cell => (
-                    <td
+                    <th
                       style={{
                         border: '1px solid var(--cm-editor-selectionBackground, #ddd)',
                         padding: '6px 12px',
+                        'font-weight': 'bold',
+                        'background-color':
+                          'var(--cm-editor-background, rgba(128, 128, 128, 0.05))',
                         'text-align': 'left',
                       }}
                     >
-                      {renderNode(cell, theme, editorView)}
-                    </td>
+                      {<DefaultNode node={cell} />}
+                    </th>
                   )}
                 </For>
               </tr>
             )}
           </For>
-        </tbody>
-      </table>
-    ),
-
-    // Table row - handled within Table
-    TableRow: () => null,
-    // Table header - handled within Table  
-    TableHeader: () => null,
-
-    // Table cell content
-    TableCell: () => (
-      <Show when={node.children.length > 0} fallback={node.content}>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+        </thead>
       </Show>
-    ),
+      <tbody>
+        <For each={props.node.children.filter(child => child.type === 'TableRow')}>
+          {row => (
+            <tr>
+              <For each={row.children.filter(child => child.type === 'TableCell')}>
+                {cell => (
+                  <td
+                    style={{
+                      border: '1px solid var(--cm-editor-selectionBackground, #ddd)',
+                      padding: '6px 12px',
+                      'text-align': 'left',
+                    }}
+                  >
+                    <DefaultNode node={cell} />
+                  </td>
+                )}
+              </For>
+            </tr>
+          )}
+        </For>
+      </tbody>
+    </table>
+  ),
 
-    // ~~strikethrough~~
-    Strikethrough: () => (
-      <del>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </del>
-    ),
+  // Table row - handled within Table
+  TableRow: props => null,
+  // Table header - handled within Table
+  TableHeader: props => null,
 
-    // Missing block-level nodes
-    // Heading 1\n======= (underlined with =)
-    SetextHeading1: () => <h1>{node.content.split('\n')[0]}</h1>,
-    // Heading 2\n------- (underlined with -)
-    SetextHeading2: () => <h2>{node.content.split('\n')[0]}</h2>,
-    // Raw HTML block content
-    HTMLBlock: () => <div innerHTML={node.content} />,
-    // [link]: url "title" (link reference definition)
-    LinkReference: () => "",
-    // <!-- HTML comment block -->
-    CommentBlock: () => "",
-    // <?xml processing instruction?>
-    ProcessingInstructionBlock: () => "",
+  // Table cell content
+  TableCell: props => (
+    <Show when={props.node.children.length > 0} fallback={props.node.content}>
+      <For each={props.node.children}>{node => <DefaultNode node={node} />}</For>
+    </Show>
+  ),
 
-    // Missing inline nodes
-    // \\escaped character
-    Escape: () => node.content.slice(1),
-    // &amp; &lt; HTML entities
-    Entity: () => {
-      // Simple HTML entity decoder
-      const entities: Record<string, string> = {
-        '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'",
-        '&nbsp;': '\u00A0', '&copy;': '\u00A9', '&reg;': '\u00AE', '&trade;': '\u2122'
-      }
-      return entities[node.content] || node.content
-    },
-    // <span>inline HTML</span>
-    HTMLTag: () => <span innerHTML={node.content} />,
-    // <!-- inline comment -->
-    Comment: () => "",
-    // <?xml inline processing instruction?>
-    ProcessingInstruction: () => "",
-    // <https://example.com> or https://example.com (auto-detected links)
-    Autolink: () => (
-      <a href={node.content} target="_blank" rel="noopener noreferrer">
-        {node.content}
-      </a>
-    ),
+  // ~~strikethrough~~
+  Strikethrough: props => (
+    <del>
+      <For each={props.node.children}>{node => <DefaultNode node={node} />}</For>
+    </del>
+  ),
 
-    // Missing token/mark types - return empty string
-    // # (header marker)
-    HeaderMark: () => "",
-    // > (quote marker)
-    QuoteMark: () => "",
-    // [ ] (link bracket markers)
-    LinkMark: () => "",
-    // * _ (emphasis markers)
-    EmphasisMark: () => "",
-    // ` (code markers)
-    CodeMark: () => "",
-    // "title" part in [text](url "title")
-    LinkTitle: () => (
-      <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-    ),
-    // [label] part in [label](url)
-    LinkLabel: () => (
-      <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-    ),
-    // URL part in links
-    URL: () => node.content,
-    // Code content without markers
-    CodeText: () => node.content,
-    // js in ```js (language info)
-    CodeInfo: () => "",
+  // Missing block-level nodes
+  // Heading 1\n======= (underlined with =)
+  SetextHeading1: props => <h1>{props.node.content.split('\n')[0]}</h1>,
+  // Heading 2\n------- (underlined with -)
+  SetextHeading2: props => <h2>{props.node.content.split('\n')[0]}</h2>,
+  // Raw HTML block content
+  HTMLBlock: props => <div innerHTML={props.node.content} />,
+  // [link]: url "title" (link reference definition)
+  LinkReference: () => '',
+  // <!-- HTML comment block -->
+  CommentBlock: () => '',
+  // <?xml processing instruction?>
+  ProcessingInstructionBlock: () => '',
 
-    // Extension nodes (GFM and others)
-    // ~~ (strikethrough markers)
-    StrikethroughMark: () => "",
-    // | (table delimiter)
-    TableDelimiter: () => "",
-    // - [x] task list item or - [ ] task list item
-    Task: () => (
-      <div style={{ display: 'flex', 'align-items': 'center', gap: '8px' }}>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </div>
-    ),
-    // [x] or [ ] (task markers)
-    TaskMarker: () => "",
-    // ^superscript^
-    Superscript: () => (
-      <sup>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </sup>
-    ),
-    // ^ (superscript markers)
-    SuperscriptMark: () => "",
-    // ~subscript~
-    Subscript: () => (
-      <sub>
-        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
-      </sub>
-    ),
-    // ~ (subscript markers)
-    SubscriptMark: () => "",
-    // :emoji_name:
-    Emoji: () => <span>{node.content}</span>,
-  }
+  // Missing inline nodes
+  // \\escaped character
+  Escape: props => props.node.content.slice(1),
+  // &amp; &lt; HTML entities
+  Entity: props => {
+    // Simple HTML entity decoder
+    const entities: Record<string, string> = {
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&quot;': '"',
+      '&apos;': "'",
+      '&nbsp;': '\u00A0',
+      '&copy;': '\u00A9',
+      '&reg;': '\u00AE',
+      '&trade;': '\u2122',
+    }
+    return entities[props.node.content] || props.node.content
+  },
+  // <span>inline HTML</span>
+  HTMLTag: props => <span innerHTML={props.node.content} />,
+  // <!-- inline comment -->
+  Comment: () => '',
+  // <?xml inline processing instruction?>
+  ProcessingInstruction: () => '',
+  // <https://example.com> or https://example.com (auto-detected links)
+  Autolink: props => (
+    <a href={props.node.content} target="_blank" rel="noopener noreferrer">
+      {props.node.content}
+    </a>
+  ),
 
-  const renderer = nodeRenderers[node.type]
-  return renderer?.() ?? node.content
+  // Missing token/mark types - return empty string
+  // # (header marker)
+  HeaderMark: () => '',
+  // > (quote marker)
+  QuoteMark: () => '',
+  // [ ] (link bracket markers)
+  LinkMark: () => '',
+  // * _ (emphasis markers)
+  EmphasisMark: () => '',
+  // ` (code markers)
+  CodeMark: () => '',
+  // "title" part in [text](url "title")
+  LinkTitle: props => <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>,
+  // [label] part in [label](url)
+  LinkLabel: props => <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>,
+  // URL part in links
+  URL: props => props.node.content,
+  // Code content without markers
+  CodeText: props => props.node.content,
+  // js in ```js (language info)
+  CodeInfo: () => '',
+
+  // Extension nodes (GFM and others)
+  // ~~ (strikethrough markers)
+  StrikethroughMark: () => '',
+  // | (table delimiter)
+  TableDelimiter: () => '',
+  // - [x] task list item or - [ ] task list item
+  Task: props => (
+    <div style={{ display: 'flex', 'align-items': 'center', gap: '8px' }}>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </div>
+  ),
+  // [x] or [ ] (task markers)
+  TaskMarker: () => '',
+  // ^superscript^
+  Superscript: props => (
+    <sup>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </sup>
+  ),
+  // ^ (superscript markers)
+  SuperscriptMark: () => '',
+  // ~subscript~
+  Subscript: props => (
+    <sub>
+      <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>
+    </sub>
+  ),
+  // ~ (subscript markers)
+  SubscriptMark: () => '',
+  // :emoji_name:
+  Emoji: props => <span>{props.node.content}</span>,
+}
+
+function DefaultNode(props: { node: ParsedNode; theme?: any; editorView?: any }): any {
+  const context = useContext(MarkdownRendererContext)
+  return (
+    <Show
+      when={context?.renderers?.[props.node.type] ?? NodeRenderers[props.node.type]}
+      keyed
+      fallback={props.node.content}
+    >
+      {Comp => <Comp node={props.node} />}
+    </Show>
+  )
 }
 
 function extractLinkUrl(node: ParsedNode): string {
@@ -612,6 +596,8 @@ function extractImageAlt(node: ParsedNode): string {
   return altNode ? altNode.content : ''
 }
 
+const MarkdownRendererContext = createContext<MarkdownRendererProps>()
+
 export const MarkdownRenderer: Component<MarkdownRendererProps> = props => {
   const parsedContent = createMemo(() => {
     // Use parser with table and strikethrough support
@@ -621,8 +607,12 @@ export const MarkdownRenderer: Component<MarkdownRendererProps> = props => {
   })
 
   return (
-    <span class="markdown-content" style={{ display: 'contents' }}>
-      {renderNode(parsedContent(), props.theme, props.editorView)}
-    </span>
+    <MarkdownRendererContext.Provider value={props}>
+      <span class="markdown-content" style={{ display: 'contents' }}>
+        <Show when={NodeRenderers[parsedContent().type]} keyed>
+          {Comp => <Comp node={parsedContent()} />}
+        </Show>
+      </span>
+    </MarkdownRendererContext.Provider>
   )
 }

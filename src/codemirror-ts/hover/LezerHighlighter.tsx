@@ -8,10 +8,11 @@ interface LezerHighlighterProps {
   language?: 'javascript' | 'typescript'
   theme?: any
   editorView?: any
+  class?: string
 }
 
 export const LezerHighlighter: Component<LezerHighlighterProps> = props => {
-  const themeClasses = createMemo(() => {
+  /* const themeClasses = createMemo(() => {
     if (!props.editorView) return ''
     return props.editorView.dom.className
       .split(' ')
@@ -23,7 +24,7 @@ export const LezerHighlighter: Component<LezerHighlighterProps> = props => {
           cls === 'cm-focused',
       )
       .join(' ')
-  })
+  }) */
 
   const highlighter = createMemo(() => {
     // Create a custom highlighter that uses the editor's active highlighting
@@ -75,7 +76,7 @@ export const LezerHighlighter: Component<LezerHighlighterProps> = props => {
 
   return (
     <code
-      class={`cm-content cm-editor ${themeClasses()}`}
+      class={`cm-content cm-editor ${props.class}`}
       style={{
         'font-family': 'monospace',
         'white-space': 'pre',
