@@ -267,12 +267,14 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
   }
 
   const nodeRenderers: Record<string, () => any> = {
+    // Root document container
     Document: () => (
       <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </Show>
     ),
 
+    // Regular paragraph text
     Paragraph: () => (
       <Show when={node.children.length > 0} fallback={<span>{node.content}</span>}>
         <span>
@@ -281,13 +283,20 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </Show>
     ),
 
+    // # Heading 1
     ATXHeading1: () => <h1>{node.content.replace(/^#\s+/, '')}</h1>,
+    // ## Heading 2
     ATXHeading2: () => <h2>{node.content.replace(/^##\s+/, '')}</h2>,
+    // ### Heading 3
     ATXHeading3: () => <h3>{node.content.replace(/^###\s+/, '')}</h3>,
+    // #### Heading 4
     ATXHeading4: () => <h4>{node.content.replace(/^####\s+/, '')}</h4>,
+    // ##### Heading 5
     ATXHeading5: () => <h5>{node.content.replace(/^#####\s+/, '')}</h5>,
+    // ###### Heading 6
     ATXHeading6: () => <h6>{node.content.replace(/^######\s+/, '')}</h6>,
 
+    // Indented code block (4+ spaces)
     CodeBlock: () => (
       <div style={{ margin: '8px 0' }}>
         <LezerHighlighter
@@ -299,6 +308,7 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </div>
     ),
 
+    // ``` fenced code blocks ```
     FencedCode: () => (
       <div
         style={{
@@ -317,6 +327,7 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </div>
     ),
 
+    // `inline code`
     InlineCode: () => (
       <code
         style={{
@@ -330,8 +341,10 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </code>
     ),
 
+    // Plain text content
     Text: () => node.content,
 
+    // *italic* or _italic_
     Emphasis: () => (
       <em>
         <Show when={node.children.length > 0} fallback={node.content.replace(/^\*|\*$/g, '')}>
@@ -340,6 +353,7 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </em>
     ),
 
+    // **bold** or __bold__
     StrongEmphasis: () => (
       <strong>
         <Show when={node.children.length > 0} fallback={node.content.replace(/^\*\*|\*\*$/g, '')}>
@@ -348,32 +362,38 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </strong>
     ),
 
+    // [link text](url) or [link text](url "title")
     Link: () => (
       <a href={extractLinkUrl(node)} target="_blank" rel="noopener noreferrer">
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </a>
     ),
 
+    // ![alt text](image.jpg) or ![alt text](image.jpg "title")
     Image: () => <img src={extractLinkUrl(node)} alt={extractImageAlt(node)} />,
 
+    // - bullet list or * bullet list
     BulletList: () => (
       <ul>
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </ul>
     ),
 
+    // 1. ordered list
     OrderedList: () => (
       <ol>
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </ol>
     ),
 
+    // List item content
     ListItem: () => (
       <li>
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </li>
     ),
 
+    // > blockquote
     Blockquote: () => (
       <blockquote
         style={{
@@ -386,6 +406,7 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </blockquote>
     ),
 
+    // --- or *** or ___
     HorizontalRule: () => (
       <hr
         style={{
@@ -396,9 +417,12 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       />
     ),
 
+    // Soft line break
     LineBreak: () => <br />,
+    // Hard line break (two spaces + newline)
     HardLineBreak: () => <br />,
 
+    // | col1 | col2 | table syntax
     Table: () => (
       <table
         style={{
@@ -457,20 +481,121 @@ const renderNode = (node: ParsedNode, theme?: any, editorView?: any): any => {
       </table>
     ),
 
-    TableRow: () => null, // Handled within Table
-    TableHeader: () => null, // Handled within Table
+    // Table row - handled within Table
+    TableRow: () => null,
+    // Table header - handled within Table  
+    TableHeader: () => null,
 
+    // Table cell content
     TableCell: () => (
       <Show when={node.children.length > 0} fallback={node.content}>
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </Show>
     ),
 
+    // ~~strikethrough~~
     Strikethrough: () => (
       <del>
         <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
       </del>
     ),
+
+    // Missing block-level nodes
+    // Heading 1\n======= (underlined with =)
+    SetextHeading1: () => <h1>{node.content.split('\n')[0]}</h1>,
+    // Heading 2\n------- (underlined with -)
+    SetextHeading2: () => <h2>{node.content.split('\n')[0]}</h2>,
+    // Raw HTML block content
+    HTMLBlock: () => <div innerHTML={node.content} />,
+    // [link]: url "title" (link reference definition)
+    LinkReference: () => "",
+    // <!-- HTML comment block -->
+    CommentBlock: () => "",
+    // <?xml processing instruction?>
+    ProcessingInstructionBlock: () => "",
+
+    // Missing inline nodes
+    // \\escaped character
+    Escape: () => node.content.slice(1),
+    // &amp; &lt; HTML entities
+    Entity: () => {
+      // Simple HTML entity decoder
+      const entities: Record<string, string> = {
+        '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'",
+        '&nbsp;': '\u00A0', '&copy;': '\u00A9', '&reg;': '\u00AE', '&trade;': '\u2122'
+      }
+      return entities[node.content] || node.content
+    },
+    // <span>inline HTML</span>
+    HTMLTag: () => <span innerHTML={node.content} />,
+    // <!-- inline comment -->
+    Comment: () => "",
+    // <?xml inline processing instruction?>
+    ProcessingInstruction: () => "",
+    // <https://example.com> or https://example.com (auto-detected links)
+    Autolink: () => (
+      <a href={node.content} target="_blank" rel="noopener noreferrer">
+        {node.content}
+      </a>
+    ),
+
+    // Missing token/mark types - return empty string
+    // # (header marker)
+    HeaderMark: () => "",
+    // > (quote marker)
+    QuoteMark: () => "",
+    // [ ] (link bracket markers)
+    LinkMark: () => "",
+    // * _ (emphasis markers)
+    EmphasisMark: () => "",
+    // ` (code markers)
+    CodeMark: () => "",
+    // "title" part in [text](url "title")
+    LinkTitle: () => (
+      <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+    ),
+    // [label] part in [label](url)
+    LinkLabel: () => (
+      <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+    ),
+    // URL part in links
+    URL: () => node.content,
+    // Code content without markers
+    CodeText: () => node.content,
+    // js in ```js (language info)
+    CodeInfo: () => "",
+
+    // Extension nodes (GFM and others)
+    // ~~ (strikethrough markers)
+    StrikethroughMark: () => "",
+    // | (table delimiter)
+    TableDelimiter: () => "",
+    // - [x] task list item or - [ ] task list item
+    Task: () => (
+      <div style={{ display: 'flex', 'align-items': 'center', gap: '8px' }}>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </div>
+    ),
+    // [x] or [ ] (task markers)
+    TaskMarker: () => "",
+    // ^superscript^
+    Superscript: () => (
+      <sup>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </sup>
+    ),
+    // ^ (superscript markers)
+    SuperscriptMark: () => "",
+    // ~subscript~
+    Subscript: () => (
+      <sub>
+        <For each={node.children}>{child => renderNode(child, theme, editorView)}</For>
+      </sub>
+    ),
+    // ~ (subscript markers)
+    SubscriptMark: () => "",
+    // :emoji_name:
+    Emoji: () => <span>{node.content}</span>,
   }
 
   const renderer = nodeRenderers[node.type]
