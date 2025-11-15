@@ -1,3 +1,4 @@
+import { Extension } from '@codemirror/state'
 import type { TooltipView } from '@codemirror/view'
 import { EditorView } from '@codemirror/view'
 import { render } from 'solid-js/web'
@@ -25,7 +26,7 @@ export type TooltipRenderer = (
 export const defaultTooltipRenderer: TooltipRenderer = (
   info: HoverInfo,
   editorView: EditorView,
-  theme?: any,
+  theme: Extension,
 ) => {
   debug('Solid renderer called with info:', info)
 

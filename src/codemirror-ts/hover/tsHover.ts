@@ -1,3 +1,4 @@
+import { Extension } from '@codemirror/state'
 import { type Tooltip, hoverTooltip } from '@codemirror/view'
 import { createDebug } from '../../utils.js'
 import { tsFacet } from '../facet/tsFacet.js'
@@ -16,7 +17,7 @@ export function tsHover({
   theme,
 }: {
   renderTooltip?: TooltipRenderer
-  theme?: any
+  theme: Extension
 } = {}) {
   debug('Setting up hover with renderer:', renderTooltip.name || 'anonymous')
 

@@ -1,137 +1,36 @@
 import type { SyntaxNode } from '@lezer/common'
 import { parser as markdownParser, Strikethrough, Table } from '@lezer/markdown'
 import { type Component, createContext, createMemo, For, Show, useContext } from 'solid-js'
-import { LezerHighlighter } from '../hover/LezerHighlighter.js'
 
-interface MarkdownRendererProps {
+// Use parser with table and strikethrough support
+const parser = markdownParser.configure([Table, Strikethrough])
+const MDRendererContext = createContext<MDRendererProps>()
+
+interface MDRendererProps {
   content: string
-  theme?: any
-  editorView?: any
-  renderers?: Partial<typeof NodeRenderers>
+  renderers?: Partial<typeof DefaultNodeRenderers>
 }
 
-interface ParsedNode {
+export interface MDNode {
   type: string
   from: number
   to: number
-  children: ParsedNode[]
+  children: MDNode[]
   content: string
 }
 
-interface NodeRendererProps {
-  node: ParsedNode
-  theme?: any
-  editorView?: any
-  // renderNode: (node: ParsedNode, theme?: any, editorView?: any) => any
+interface MDNodeRendererProps {
+  node: MDNode
 }
 
-/**
- * # Advanced Mathematical Operations
- *
- * This function demonstrates **comprehensive markdown support** in JSDoc comments.
- *
- * ## Text Formatting Examples
- *
- * - **Bold text** for emphasis
- * - *Italic text* for subtle emphasis
- * - ***Bold and italic*** combined
- * - ~~Strikethrough~~ for deprecated features
- * - `inline code` for code references
- *
- * ## Links and References
- *
- * - [MDN Math Documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math)
- * - [TypeScript Handbook](https://www.typescriptlang.org/docs/ "Official TypeScript Docs")
- * - See also: {@link https://mathjs.org/}
- *
- * ## Lists Examples
- *
- * ### Unordered List of Features:
- * * Fast computation
- * * Type-safe operations
- *   * With nested items
- *   * Supporting **formatted** text
- * * Zero dependencies
- *
- * ### Ordered Algorithm Steps:
- * 1. Validate input parameters
- * 2. Perform multiplication
- * 3. Return the result
- *    1. With proper type checking
- *    2. Including error handling
- *
- *
- * ## Blockquotes
- *
- * > "Mathematics is the language of the universe."
- * >
- * > This function implements basic arithmetic operations
- * > with full TypeScript support.
- *
- * ## Code Examples
- *
- * ### Basic Usage:
- * ```javascript
- * // Simple multiplication
- * const result = multiply(3, 4);
- * console.log(result); // 12
- * ```
- *
- * ### Advanced Usage with Types:
- * ```typescript
- * // Using with TypeScript types
- * type Calculator = {
- *   multiply: (x: number, y: number) => number;
- * };
- *
- * const calc: Calculator = {
- *   multiply: (x, y) => x * y
- * };
- * ```
- *
- * ## Performance Table
- *
- * | Operation | Time (ms) | Memory (KB) |
- * |-----------|-----------|-------------|
- * | multiply  | 0.001     | 8           |
- * | divide    | 0.002     | 12          |
- * | power     | 0.003     | 16          |
- *
- * ---
- *
- * ## Mixed Content Example
- *
- * This function performs **multiplication** of two `number` values.
- * It's *extremely fast* and supports both positive and negative numbers.
- * The result is always a `number` type, even for large values like `999999 * 999999`.
- *
- * @param x - First number to multiply (`x` can be any valid number)
- * @param y - Second number to multiply (`y` can be any valid number)
- * @returns The **product** of `x * y` as a *number*
- *
- * @example
- * Basic multiplication with inline `code`:
- * ```js
- * multiply(3, 4); // returns 12
- * multiply(-5, 3); // returns -15
- * ```
- *
- * @example
- * With **variables** and *type annotations*:
- * ```typescript
- * const a: number = 5;
- * const b: number = 6;
- * const result = multiply(a, b); // result is 30
- * ```
- *
- * @see [Math.imul()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/imul) - For 32-bit multiplication
- * @see {@link sum} - Related addition function
- *
- * @todo Add support for ~~float~~ **BigInt** multiplication
- * @deprecated Use `multiplyBigInt` for values larger than `Number.MAX_SAFE_INTEGER`
- */
-function parseMarkdownTree(node: SyntaxNode, input: string): ParsedNode {
-  const children: ParsedNode[] = []
+/**********************************************************************************/
+/*                                                                                */
+/*                                      Utils                                     */
+/*                                                                                */
+/**********************************************************************************/
+
+function parseMarkdownTree(node: SyntaxNode, input: string): MDNode {
+  const children: MDNode[] = []
   let child = node.firstChild
 
   // If this is a paragraph or similar container, we need to handle text between children
@@ -232,7 +131,25 @@ function parseMarkdownTree(node: SyntaxNode, input: string): ParsedNode {
   }
 }
 
-const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
+function extractLinkUrl(node: MDNode): string {
+  const urlNode = node.children.find(child => child.type === 'URL')
+  return urlNode ? urlNode.content : '#'
+}
+
+function extractImageAlt(node: MDNode): string {
+  const altNode = node.children.find(child => child.type === 'AltText')
+  return altNode ? altNode.content : ''
+}
+
+/**********************************************************************************/
+/*                                                                                */
+/*                                   Components                                   */
+/*                                                                                */
+/**********************************************************************************/
+
+const NOOP = () => ''
+
+export const DefaultNodeRenderers: Record<string, Component<MDNodeRendererProps>> = {
   // Root document container
   Document: props => (
     <Show when={props.node.children.length > 0} fallback={<span>{props.node.content}</span>}>
@@ -264,19 +181,14 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
 
   // Indented code block (4+ spaces)
   CodeBlock: props => (
-    <div style={{ margin: '8px 0' }}>
-      <LezerHighlighter
-        code={props.node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
-        language="typescript"
-        theme={props.theme}
-        editorView={props.editorView}
-      />
-    </div>
+    <pre style={{ margin: '8px 0' }}>
+      <code>{props.node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}</code>
+    </pre>
   ),
 
   // ``` fenced code blocks ```
   FencedCode: props => (
-    <div
+    <pre
       style={{
         'background-color': 'var(--cm-editor-background, rgba(128, 128, 128, 0.1))',
         padding: '8px',
@@ -284,13 +196,8 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
         margin: '8px 0',
       }}
     >
-      <LezerHighlighter
-        code={props.node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}
-        language="typescript"
-        theme={props.theme}
-        editorView={props.editorView}
-      />
-    </div>
+      <code>{props.node.content.replace(/^```[\w]*\n/, '').replace(/\n```$/, '')}</code>
+    </pre>
   ),
 
   // `inline code`
@@ -379,7 +286,7 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
   ),
 
   // --- or *** or ___
-  HorizontalRule: props => (
+  HorizontalRule: () => (
     <hr
       style={{
         border: 'none',
@@ -390,9 +297,9 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
   ),
 
   // Soft line break
-  LineBreak: props => <br />,
+  LineBreak: () => <br />,
   // Hard line break (two spaces + newline)
-  HardLineBreak: props => <br />,
+  HardLineBreak: () => <br />,
 
   // | col1 | col2 | table syntax
   Table: props => (
@@ -454,9 +361,9 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
   ),
 
   // Table row - handled within Table
-  TableRow: props => null,
+  TableRow: NOOP,
   // Table header - handled within Table
-  TableHeader: props => null,
+  TableHeader: NOOP,
 
   // Table cell content
   TableCell: props => (
@@ -480,11 +387,11 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
   // Raw HTML block content
   HTMLBlock: props => <div innerHTML={props.node.content} />,
   // [link]: url "title" (link reference definition)
-  LinkReference: () => '',
+  LinkReference: NOOP,
   // <!-- HTML comment block -->
-  CommentBlock: () => '',
+  CommentBlock: NOOP,
   // <?xml processing instruction?>
-  ProcessingInstructionBlock: () => '',
+  ProcessingInstructionBlock: NOOP,
 
   // Missing inline nodes
   // \\escaped character
@@ -508,9 +415,9 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
   // <span>inline HTML</span>
   HTMLTag: props => <span innerHTML={props.node.content} />,
   // <!-- inline comment -->
-  Comment: () => '',
+  Comment: NOOP,
   // <?xml inline processing instruction?>
-  ProcessingInstruction: () => '',
+  ProcessingInstruction: NOOP,
   // <https://example.com> or https://example.com (auto-detected links)
   Autolink: props => (
     <a href={props.node.content} target="_blank" rel="noopener noreferrer">
@@ -520,15 +427,15 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
 
   // Missing token/mark types - return empty string
   // # (header marker)
-  HeaderMark: () => '',
+  HeaderMark: NOOP,
   // > (quote marker)
-  QuoteMark: () => '',
+  QuoteMark: NOOP,
   // [ ] (link bracket markers)
-  LinkMark: () => '',
+  LinkMark: NOOP,
   // * _ (emphasis markers)
-  EmphasisMark: () => '',
+  EmphasisMark: NOOP,
   // ` (code markers)
-  CodeMark: () => '',
+  CodeMark: NOOP,
   // "title" part in [text](url "title")
   LinkTitle: props => <For each={props.node.children}>{child => <DefaultNode node={child} />}</For>,
   // [label] part in [label](url)
@@ -538,13 +445,13 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
   // Code content without markers
   CodeText: props => props.node.content,
   // js in ```js (language info)
-  CodeInfo: () => '',
+  CodeInfo: NOOP,
 
   // Extension nodes (GFM and others)
   // ~~ (strikethrough markers)
-  StrikethroughMark: () => '',
+  StrikethroughMark: NOOP,
   // | (table delimiter)
-  TableDelimiter: () => '',
+  TableDelimiter: NOOP,
   // - [x] task list item or - [ ] task list item
   Task: props => (
     <div style={{ display: 'flex', 'align-items': 'center', gap: '8px' }}>
@@ -552,7 +459,7 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
     </div>
   ),
   // [x] or [ ] (task markers)
-  TaskMarker: () => '',
+  TaskMarker: NOOP,
   // ^superscript^
   Superscript: props => (
     <sup>
@@ -560,7 +467,7 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
     </sup>
   ),
   // ^ (superscript markers)
-  SuperscriptMark: () => '',
+  SuperscriptMark: NOOP,
   // ~subscript~
   Subscript: props => (
     <sub>
@@ -568,16 +475,16 @@ const NodeRenderers: Record<string, (props: NodeRendererProps) => any> = {
     </sub>
   ),
   // ~ (subscript markers)
-  SubscriptMark: () => '',
+  SubscriptMark: NOOP,
   // :emoji_name:
   Emoji: props => <span>{props.node.content}</span>,
 }
 
-function DefaultNode(props: { node: ParsedNode; theme?: any; editorView?: any }): any {
-  const context = useContext(MarkdownRendererContext)
+function DefaultNode(props: { node: MDNode }): any {
+  const context = useContext(MDRendererContext)
   return (
     <Show
-      when={context?.renderers?.[props.node.type] ?? NodeRenderers[props.node.type]}
+      when={context?.renderers?.[props.node.type] ?? DefaultNodeRenderers[props.node.type]}
       keyed
       fallback={props.node.content}
     >
@@ -586,33 +493,17 @@ function DefaultNode(props: { node: ParsedNode; theme?: any; editorView?: any })
   )
 }
 
-function extractLinkUrl(node: ParsedNode): string {
-  const urlNode = node.children.find(child => child.type === 'URL')
-  return urlNode ? urlNode.content : '#'
-}
-
-function extractImageAlt(node: ParsedNode): string {
-  const altNode = node.children.find(child => child.type === 'AltText')
-  return altNode ? altNode.content : ''
-}
-
-const MarkdownRendererContext = createContext<MarkdownRendererProps>()
-
-export const MarkdownRenderer: Component<MarkdownRendererProps> = props => {
-  const parsedContent = createMemo(() => {
-    // Use parser with table and strikethrough support
-    const parserWithExtensions = markdownParser.configure([Table, Strikethrough])
-    const tree = parserWithExtensions.parse(props.content)
+export function MDRenderer(props: MDRendererProps) {
+  const node = createMemo(() => {
+    const tree = parser.parse(props.content)
     return parseMarkdownTree(tree.topNode, props.content)
   })
 
   return (
-    <MarkdownRendererContext.Provider value={props}>
+    <MDRendererContext.Provider value={props}>
       <span class="markdown-content" style={{ display: 'contents' }}>
-        <Show when={NodeRenderers[parsedContent().type]} keyed>
-          {Comp => <Comp node={parsedContent()} />}
-        </Show>
+        <DefaultNode node={node()} />
       </span>
-    </MarkdownRendererContext.Provider>
+    </MDRendererContext.Provider>
   )
 }
