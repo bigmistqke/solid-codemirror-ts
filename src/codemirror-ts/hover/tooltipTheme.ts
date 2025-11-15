@@ -19,6 +19,8 @@ export const tooltipTheme = EditorView.theme({
     fontSize: "inherit",
     backgroundColor: "inherit",
     color: "inherit",
+    zIndex: "9999 !important",
+    position: "relative",
   },
   
   // Ensure tooltip inherits editor's monospace font when inside editor context

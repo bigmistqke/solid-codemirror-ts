@@ -8,7 +8,8 @@
       "WebFetch(domain:github.com)",
       "Bash(grep:*)",
       "Bash(pnpm lint:types:*)",
-      "Bash(pnpm run lint:types:*)"
+      "Bash(pnpm run lint:types:*)",
+      "WebFetch(domain:raw.githubusercontent.com)"
     ],
     "deny": []
   },

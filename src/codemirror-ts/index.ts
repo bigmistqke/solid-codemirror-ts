@@ -18,3 +18,5 @@ export * from "./facet/tsFacet.js";
 export * from "./goto/tsGoto.js";
 
 export * from "./twoslash/tsTwoslash.js";
+
+export * from "./markdown/MarkdownRenderer.js";

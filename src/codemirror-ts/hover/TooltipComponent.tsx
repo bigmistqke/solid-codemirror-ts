@@ -6,6 +6,7 @@ import { createDebug } from '../../utils.js'
 import { CodeBlock } from './CodeBlock.js'
 import type { HoverInfo } from './getHover.js'
 import { SyntaxHighlighter } from './SyntaxHighlighter.js'
+import { MarkdownRenderer } from '../markdown/MarkdownRenderer.js'
 
 const debug = createDebug('codemirror-ts/TooltipComponent', true)
 
@@ -30,6 +31,7 @@ const TypeSignature: Component<{
   )
 }
 
+
 const Documentation: Component<{
   parts: ts.SymbolDisplayPart[]
   editorView: EditorView
@@ -45,8 +47,10 @@ const Documentation: Component<{
       }}
     >
       <div class="tooltip-markdown-content">
-        {/* For now, render as plain text - we'll improve markdown parsing later */}
-        {props.parts.map(part => part.text).join('')}
+        <MarkdownRenderer 
+          content={props.parts.map(part => part.text).join('')}
+          theme={props.theme}
+        />
       </div>
     </div>
   )
@@ -64,15 +68,40 @@ const JSDocTag: Component<{
     return props.tag.text ?? ''
   })
 
+  // Tags that should display their content in a block format
+  const blockTags = [
+    'example',
+    'description',
+    'summary',
+    'remarks',
+    'see',
+    'todo',
+    'deprecated',
+    'throws',
+    'fires',
+    'listens',
+    'yields',
+    'emits'
+  ]
+
+  const isBlockTag = createMemo(() => blockTags.includes(props.tag.name))
+
   return (
     <div class="tooltip-tag" style={{ 'margin-bottom': '4px' }}>
-      <strong style={{ color: '#569cd6' }}>@{props.tag.name}</strong>{' '}
+      <strong style={{ color: '#569cd6' }}>@{props.tag.name}</strong>
       <Show when={tagText()}>
-        {tagText => (
-          <Show when={tagText().includes('```')} fallback={<span>{tagText()}</span>}>
-            <CodeBlock code={tagText()} editorView={props.editorView} theme={props.theme} />
-          </Show>
-        )}
+        <Show when={isBlockTag()} fallback={
+          <>
+            {' '}
+            <span style={{ display: 'inline' }}>
+              <MarkdownRenderer content={tagText()} theme={props.theme} />
+            </span>
+          </>
+        }>
+          <div style={{ 'margin-top': '4px', 'margin-left': '12px' }}>
+            <MarkdownRenderer content={tagText()} theme={props.theme} />
+          </div>
+        </Show>
       </Show>
     </div>
   )
@@ -100,9 +129,14 @@ export const TooltipComponent: Component<TooltipProps> = props => {
       class={`ts-tooltip cm-tooltip-content ${themeClasses()}`}
       style={{
         padding: '8px',
-        'max-width': '400px',
+        'max-width': '600px',
+        'max-height': '400px',
+        'overflow-y': 'auto',
         'border-radius': '4px',
         border: '1px solid var(--cm-tooltip-border, rgba(128, 128, 128, 0.3))',
+        'background-color': 'var(--cm-tooltip-bg, inherit)',
+        'z-index': '1000',
+        position: 'relative',
       }}
     >
       {/* Render type signature */}
